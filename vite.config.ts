@@ -23,6 +23,8 @@ export default defineConfig({
 	test: {
 		environment: "jsdom",
 		globals: false,
+		// no test files yet; don't fail the run until some exist
+		passWithNoTests: true,
 		setupFiles: ["./vitest-setup.ts"],
 		// if you have few tests, try commenting this
 		// out to improve performance:

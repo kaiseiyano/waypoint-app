@@ -120,7 +120,7 @@ export function DispatcherMap(props: { layers: Layer[] }) {
 
 - Tests use **Vitest** with jsdom (`vite.config.ts`, `vitest-setup.ts`). `bun run test` starts watch mode; in scripts and before finishing, use `bunx vitest run`.
 - Keep logic in plain `.ts` files (formatting, colour scales, view-model transforms, the chat's state machine) and test it with `*.test.ts` next to the source.
-- Component tests use `@solidjs/testing-library` (see `src/components/Counter.test.tsx`). Call `flush()` from `solid-js` before asserting on DOM changes. `@solidjs/diagnostics` (`expectNoDiagnostics`, `captureArtifact`) can assert there are no reactivity warnings.
+- Component tests use `@solidjs/testing-library` (see an existing `*.test.tsx` under `src/` for the pattern). Call `flush()` from `solid-js` before asserting on DOM changes. `@solidjs/diagnostics` (`expectNoDiagnostics`, `captureArtifact`) can assert there are no reactivity warnings.
 - Don't write tests for the generated components in `src/components/ui/`.
 
 ## Before you finish
