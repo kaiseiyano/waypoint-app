@@ -1,5 +1,6 @@
 import { Title } from "@solidjs/meta";
 import { Errored, Loading, Show } from "solid-js";
+import { PageHeader } from "@/components/PageHeader";
 import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StopList } from "@/components/StopList";
@@ -90,10 +91,7 @@ export default function DriverHome() {
 	return (
 		<div class="mx-auto flex max-w-3xl flex-col gap-6">
 			<Title>{pageTitle("Today's trip")}</Title>
-			<div>
-				<h1 class="text-lg font-medium">Today's trip</h1>
-				<p class="mt-1 text-muted-foreground">Your trip and stops.</p>
-			</div>
+			<PageHeader title="Today's trip" description="Your trip and stops." />
 			<Errored
 				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
 			>

@@ -40,8 +40,8 @@ describe("view", () => {
 		expect(all.map(tripStatusBadgeVariant)).toEqual([
 			"secondary",
 			"outline",
-			"default",
-			"default",
+			"proposed",
+			"approved",
 		]);
 	});
 });

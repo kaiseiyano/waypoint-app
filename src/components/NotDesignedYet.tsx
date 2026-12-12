@@ -1,12 +1,19 @@
 import { Title } from "@solidjs/meta";
+import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/states";
 import { pageTitle } from "@/lib/constants";
 
 export function NotDesignedYet(props: { title: string }) {
 	return (
-		<main class="p-4">
+		<div class="flex flex-col gap-6">
 			<Title>{pageTitle(props.title)}</Title>
-			<h1 class="text-lg font-medium">{props.title}</h1>
-			<p class="mt-1 text-muted-foreground">This page isn't designed yet.</p>
-		</main>
+			<PageHeader
+				title={props.title}
+				description="This page isn't designed yet."
+			/>
+			<div class="border">
+				<EmptyState title="Coming soon" />
+			</div>
+		</div>
 	);
 }

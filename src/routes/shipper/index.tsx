@@ -1,6 +1,7 @@
 import { Title } from "@solidjs/meta";
 import { Errored, Loading, Show } from "solid-js";
 import { ChatLog } from "@/components/ChatLog";
+import { PageHeader } from "@/components/PageHeader";
 import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { useSession } from "@/lib/auth";
@@ -17,10 +18,7 @@ export default function ShipperHome() {
 	return (
 		<div class="mx-auto flex max-w-2xl flex-col gap-6">
 			<Title>{pageTitle("Chat")}</Title>
-			<div>
-				<h1 class="text-lg font-medium">Chat</h1>
-				<p class="mt-1 text-muted-foreground">Your booking chat.</p>
-			</div>
+			<PageHeader title="Chat" description="Your booking chat." />
 			<Errored
 				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
 			>

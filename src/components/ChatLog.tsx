@@ -36,7 +36,7 @@ export function ChatLog(props: { messages: ChatMessage[] }) {
 						>
 							<span class="sr-only">{senderName(m.from)}</span>
 							<p>{m.text}</p>
-							<time datetime={m.sentAt} class="text-xs opacity-70">
+							<time datetime={m.sentAt} class="text-xs">
 								{formatTimeJst(m.sentAt)}
 							</time>
 						</li>

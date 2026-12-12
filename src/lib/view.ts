@@ -45,8 +45,8 @@ export function tripStatusBadgeVariant(
 		case "unmatched":
 			return "outline";
 		case "proposed":
-			return "default";
+			return "proposed";
 		case "approved":
-			return "default";
+			return "approved";
 	}
 }

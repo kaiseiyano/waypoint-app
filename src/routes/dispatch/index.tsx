@@ -1,5 +1,6 @@
 import { Title } from "@solidjs/meta";
 import { Errored, Loading } from "solid-js";
+import { PageHeader } from "@/components/PageHeader";
 import { Placeholder } from "@/components/Placeholder";
 import { ErrorState, LoadingState } from "@/components/states";
 import { TripsTable } from "@/components/TripsTable";
@@ -15,12 +16,10 @@ export default function DispatchHome() {
 	return (
 		<div class="flex flex-col gap-6">
 			<Title>{pageTitle("Dispatch")}</Title>
-			<div>
-				<h1 class="text-lg font-medium">Dispatch</h1>
-				<p class="mt-1 text-muted-foreground">
-					Trips, the map and match proposals.
-				</p>
-			</div>
+			<PageHeader
+				title="Dispatch"
+				description="Trips, the map and match proposals."
+			/>
 			<Placeholder
 				title="Summary figures"
 				description="Return trips today, average load before and after matching, open bookings and proposed matches."

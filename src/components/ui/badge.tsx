@@ -37,6 +37,11 @@ const badgeVariants = cva(
 				ghost:
 					"hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
 				link: "text-primary underline-offset-4 hover:underline",
+				approved:
+					"border-status-approved-foreground/30 bg-status-approved text-status-approved-foreground",
+				proposed:
+					"border-status-proposed-foreground/30 bg-status-proposed text-status-proposed-foreground",
+				added: "border-added-foreground/30 bg-added text-added-foreground",
 			},
 		},
 		defaultVariants: {

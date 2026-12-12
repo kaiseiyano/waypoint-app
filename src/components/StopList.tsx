@@ -20,7 +20,7 @@ export function StopList(props: { stops: Stop[] }) {
 								<span class="text-muted-foreground">{stop.summary}</span>
 							</div>
 							<Show when={stop.addedByMatching}>
-								<Badge variant="secondary">
+								<Badge variant="added">
 									Added
 									<Show when={stop.addedMinutes != null}>
 										{" "}

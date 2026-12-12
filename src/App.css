@@ -2,3 +2,55 @@
 
 @import "tailwindcss";
 @import "./solid-ui.css";
+
+/*
+ * Waypoint additions only. The generated Lyra theme in solid-ui.css (palette,
+ * radius, fonts) is kept as is; nothing there is overridden except the font
+ * fallbacks below.
+ */
+
+:root {
+	/* Trip status: approved reads as done (green), proposed as waiting (amber). */
+	--status-approved: oklch(0.95 0.05 155);
+	--status-approved-foreground: oklch(0.4 0.12 155);
+	--status-proposed: oklch(0.96 0.07 85);
+	--status-proposed-foreground: oklch(0.4 0.09 70);
+	/* Load added by matching: the "Added" badge now, the added part of fill bars later. */
+	--added: oklch(0.95 0.04 250);
+	--added-foreground: oklch(0.38 0.14 255);
+	/* Keyboard focus outline. Lyra's ring (ring-1, 50% grey) is only ~1.4:1 on white. */
+	--focus-ring: oklch(0.45 0.2 260);
+}
+
+.dark {
+	--status-approved: oklch(0.3 0.06 155);
+	--status-approved-foreground: oklch(0.88 0.12 155);
+	--status-proposed: oklch(0.32 0.06 80);
+	--status-proposed-foreground: oklch(0.9 0.1 85);
+	--added: oklch(0.3 0.06 255);
+	--added-foreground: oklch(0.88 0.08 250);
+	--focus-ring: oklch(0.8 0.12 250);
+}
+
+@theme inline {
+	/* Same family as solid-ui.css first, then Japanese fallbacks. */
+	--font-sans:
+		"Inter Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+		"Noto Sans JP", "Yu Gothic", Meiryo, ui-sans-serif, system-ui, sans-serif;
+	--color-status-approved: var(--status-approved);
+	--color-status-approved-foreground: var(--status-approved-foreground);
+	--color-status-proposed: var(--status-proposed);
+	--color-status-proposed-foreground: var(--status-proposed-foreground);
+	--color-added: var(--added);
+	--color-added-foreground: var(--added-foreground);
+	--color-focus-ring: var(--focus-ring);
+}
+
+/*
+ * Unlayered, so it wins over the utilities-layer `outline-none` on Solid UI
+ * controls. It sits beside Lyra's ring and makes focus visible on a projector.
+ */
+:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}

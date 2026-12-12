@@ -1,6 +1,11 @@
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-/** A labelled region for something that isn't built yet. */
+/**
+ * A labelled region for something that isn't built yet. Hatched, with a thick
+ * dashed border and a "Planned" tag, so it can't be mistaken for real content
+ * or for an EmptyState.
+ */
 export function Placeholder(props: {
 	title: string;
 	description: string;
@@ -9,12 +14,15 @@ export function Placeholder(props: {
 	return (
 		<section
 			class={cn(
-				"flex flex-col gap-1 border border-dashed p-4 text-muted-foreground",
+				"flex flex-col items-start gap-2 border-2 border-dashed border-foreground/40 bg-[repeating-linear-gradient(135deg,transparent_0_10px,var(--border)_10px_20px)] p-4",
 				props.class,
 			)}
 		>
-			<h2 class="text-base font-medium text-foreground">{props.title}</h2>
-			<p>{props.description}</p>
+			<Badge variant="outline" class="h-6 border-dashed bg-background text-sm">
+				Planned: not built yet
+			</Badge>
+			<h2 class="bg-background/90 text-base font-semibold">{props.title}</h2>
+			<p class="bg-background/90 text-sm">{props.description}</p>
 		</section>
 	);
 }
