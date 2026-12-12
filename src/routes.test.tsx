@@ -41,10 +41,9 @@ describe("routes", () => {
 			),
 		).toBeTruthy();
 		expect(
-			await screen.findByText(
-				"Trips, the map and match proposals will appear here.",
-			),
+			await screen.findByRole("rowheader", { name: "T-107" }),
 		).toBeTruthy();
+		expect(screen.getByRole("rowheader", { name: "T-112" })).toBeTruthy();
 		const current = screen.getByRole("link", { name: "Dispatch" });
 		expect(current.getAttribute("aria-current")).toBe("page");
 		expect(
@@ -66,9 +65,9 @@ describe("routes", () => {
 
 	it("/shipper shows its label, the session and no nav", async () => {
 		renderAt("/shipper");
-		expect(
-			await screen.findByText("Your booking chat will appear here."),
-		).toBeTruthy();
+		const log = await screen.findByRole("log");
+		expect(log).toHaveTextContent("40 boxes of peaches");
+		expect(log).toHaveTextContent("When does it need to reach Niigata?");
 		expect(screen.getByText("Shipper")).toBeTruthy();
 		expect(
 			screen.getByText(`${demoSession.displayName} (${demoSession.org})`),
@@ -78,9 +77,16 @@ describe("routes", () => {
 
 	it("/driver shows its label, the session and no nav", async () => {
 		renderAt("/driver");
-		expect(
-			await screen.findByText("Your stops will appear here."),
-		).toBeTruthy();
+		expect(await screen.findByText("T-112")).toBeTruthy();
+		const items = await screen.findAllByRole("listitem");
+		expect(items).toHaveLength(5);
+		expect(items.map((i) => i.textContent?.[0])).toEqual([
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+		]);
 		expect(screen.getByText("Driver")).toBeTruthy();
 		expect(
 			screen.getByText(`${demoSession.displayName} (${demoSession.org})`),

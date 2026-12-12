@@ -25,3 +25,14 @@ export function ErrorState(props: { error: unknown; reset?: () => void }) {
 		</div>
 	);
 }
+
+export function EmptyState(props: { title: string; description?: string }) {
+	return (
+		<div class="flex flex-col gap-1 px-4 py-8">
+			<h2 class="text-base font-medium">{props.title}</h2>
+			<Show when={props.description}>
+				<p class="text-muted-foreground">{props.description}</p>
+			</Show>
+		</div>
+	);
+}
