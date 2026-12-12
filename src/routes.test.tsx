@@ -1,0 +1,90 @@
+import { render, screen } from "@solidjs/testing-library";
+import { createRouter, memoryHistory } from "@solidjs/router";
+import { Errored, flush, Loading } from "solid-js";
+import { describe, expect, it } from "vitest";
+import { AppProviders } from "@/components/AppProviders";
+import { defaultFixtures } from "@/lib/api/fixtures";
+import { createMockApi } from "@/lib/api/mock";
+import { createMockAuth, demoSession } from "@/lib/auth/mock";
+import { Router as AppRouter } from "@/router";
+
+// Same route tree as the app, but on an in-memory history.
+function renderAt(url: string) {
+	const Router = createRouter({
+		...AppRouter.config,
+		history: memoryHistory(url),
+	});
+	render(() => (
+		<AppProviders
+			api={createMockApi(defaultFixtures, { latencyMs: 0 })}
+			auth={createMockAuth(demoSession, { latencyMs: 0 })}
+		>
+			<Router>
+				{(props) => (
+					<Errored fallback={(err) => <p>error: {String(err())}</p>}>
+						<Loading fallback={<p>loading</p>}>{props.children}</Loading>
+					</Errored>
+				)}
+			</Router>
+		</AppProviders>
+	));
+	flush();
+}
+
+describe("routes", () => {
+	it("/dispatch shows the header, the session and the current nav item", async () => {
+		renderAt("/dispatch");
+		expect(await screen.findByText("Simulated data")).toBeTruthy();
+		expect(
+			await screen.findByText(
+				`${demoSession.displayName} (${demoSession.org})`,
+			),
+		).toBeTruthy();
+		expect(
+			await screen.findByText(
+				"Trips, the map and match proposals will appear here.",
+			),
+		).toBeTruthy();
+		const current = screen.getByRole("link", { name: "Dispatch" });
+		expect(current.getAttribute("aria-current")).toBe("page");
+		expect(
+			screen.getByRole("link", { name: "Trips" }).getAttribute("aria-current"),
+		).toBeNull();
+	});
+
+	it("/dispatch/bookings renders a stub page", async () => {
+		renderAt("/dispatch/bookings");
+		expect(
+			await screen.findByText("This page isn't designed yet."),
+		).toBeTruthy();
+		expect(
+			screen
+				.getByRole("link", { name: "Bookings" })
+				.getAttribute("aria-current"),
+		).toBe("page");
+	});
+
+	it("/shipper shows its label, the session and no nav", async () => {
+		renderAt("/shipper");
+		expect(
+			await screen.findByText("Your booking chat will appear here."),
+		).toBeTruthy();
+		expect(screen.getByText("Shipper")).toBeTruthy();
+		expect(
+			screen.getByText(`${demoSession.displayName} (${demoSession.org})`),
+		).toBeTruthy();
+		expect(screen.queryByRole("navigation")).toBeNull();
+	});
+
+	it("/driver shows its label, the session and no nav", async () => {
+		renderAt("/driver");
+		expect(
+			await screen.findByText("Your stops will appear here."),
+		).toBeTruthy();
+		expect(screen.getByText("Driver")).toBeTruthy();
+		expect(
+			screen.getByText(`${demoSession.displayName} (${demoSession.org})`),
+		).toBeTruthy();
+		expect(screen.queryByRole("navigation")).toBeNull();
+	});
+});
