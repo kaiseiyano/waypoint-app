@@ -1,29 +1,64 @@
 import { Title } from "@solidjs/meta";
-import Counter from "../components/Counter";
-import logo from "../logo.svg";
+import { For } from "solid-js";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { APP_NAME, pageTitle } from "@/lib/constants";
+import { cn } from "@/lib/utils";
+import { paths } from "../router";
 
+const areas = [
+	{
+		title: "Dispatcher",
+		text: "See today's return trips and approve match proposals.",
+		href: paths.dispatch(),
+	},
+	{
+		title: "Shipper",
+		text: "Book a load by chat.",
+		href: paths.shipper(),
+	},
+	{
+		title: "Driver",
+		text: "See your stops and pickup times.",
+		href: paths.driver(),
+	},
+];
+
+// This page becomes the sign-in page once real auth exists.
 export default function Home() {
 	return (
-		<main class="px-4 py-12">
-			<Title>Home - Solid App</Title>
-			<img
-				src={logo}
-				class="pointer-events-none mx-auto h-[24vmin] animate-[spin_20s_linear_infinite]"
-				alt="Solid logo"
-			/>
-			<h1 class="my-4 text-4xl font-bold">Hello Solid!</h1>
-			<Counter />
-			<p class="my-4">
-				Edit <code>src/routes/index.tsx</code> and save to reload.
-			</p>
-			<a
-				class="font-semibold text-sky-700 underline decoration-sky-400 decoration-2 underline-offset-4 transition-colors hover:text-sky-900 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600"
-				href="https://v2.solidjs.com/"
-				target="_blank"
-				rel="noopener noreferrer"
-			>
-				Learn Solid
-			</a>
+		<main class="mx-auto max-w-4xl px-4 py-12">
+			<Title>{pageTitle("Home")}</Title>
+			<header class="flex flex-wrap items-center gap-3">
+				<h1 class="text-2xl font-semibold">{APP_NAME}</h1>
+				<Badge variant="secondary">Simulated data</Badge>
+			</header>
+			<div class="mt-8 grid gap-4 sm:grid-cols-3">
+				<For each={areas}>
+					{(area) => (
+						<Card>
+							<CardHeader>
+								<CardTitle>{area.title}</CardTitle>
+								<CardDescription>{area.text}</CardDescription>
+							</CardHeader>
+							<CardContent class="flex-1" />
+							<CardFooter>
+								<a href={area.href} class={cn(buttonVariants(), "h-11 px-4")}>
+									Open {area.title.toLowerCase()}
+								</a>
+							</CardFooter>
+						</Card>
+					)}
+				</For>
+			</div>
 		</main>
 	);
 }

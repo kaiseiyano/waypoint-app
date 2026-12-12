@@ -1,63 +1,184 @@
-## Solid `with-tailwindcss` template
+# Waypoint
 
-This app uses Solid 2, [Tailwind CSS](https://tailwindcss.com) v4 and [Solid UI](https://www.solid-ui.com/docs). The home page counter uses the Button from `@/components/ui/button`.
+Waypoint fills the empty return trips of trucks with small rural loads. It has three users:
 
-**Deployment contract** (inherited from `basic`): zero server dependencies — `vite build` emits a purely static site; deploy `dist/client` anywhere. No server, no `start` script: Node hosts that run `npm start` after building (Firebase App Hosting, most buildpacks) need either the platform's static product or the SSR flip — see `basic`'s README.
+- **Dispatcher:** a desktop console for trips, match proposals and approving them.
+- **Shipper:** books a load by chat.
+- **Driver:** sees a stop list and pickup times.
 
-## How Tailwind fits this stack
+This is a hackathon prototype. All data is simulated. There is no backend and no real sign-in yet.
 
-- The `tailwindcss()` Vite plugin (from `@tailwindcss/vite`, registered in `vite.config.ts`) scans your source files for class names and generates exactly that CSS. There is no `tailwind.config.js` — v4 is configured in CSS, and the default setup needs none.
-- `src/App.css` is the stylesheet: `@import 'tailwindcss';` pulls in the preflight reset and the generated utilities. It stays imported by `src/App.tsx`, so it flows into the prerendered document shell exactly like any app CSS — nothing about the turnkey setup changes.
-- Element defaults are reset by preflight, so styling lives in `class` attributes (see the restyled pages under `src/routes`); site-wide element rules can be added back in `src/App.css` with `@layer base`.
-- If a class name doesn't apply, it usually wasn't seen by the scanner: class names must appear as complete strings in source (no runtime string-building).
+Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra style), Vitest, oxlint and Prettier. Bun is the package manager. Solid 2.0 differs a lot from Solid 1.x and React: read [`AGENTS.md`](AGENTS.md) before you write components.
 
-Everything else — file-system routing, data loading, testing, the one-boolean `ssr: true` flip — is `basic`; see its README.
-
-## Usage
-
-Install the dependencies with Bun.
+## Run it
 
 ```bash
 bun install
+bun run dev            # http://localhost:3000
 ```
+
+| Command                     | What it does                                        |
+| --------------------------- | --------------------------------------------------- |
+| `bun run dev`               | Dev server on port 3000                             |
+| `bunx vitest run`           | Run the tests once                                  |
+| `bun run test`              | Tests in watch mode                                 |
+| `bun run lint`              | oxlint (`src`, including `src/components/ui`)       |
+| `bunx prettier --check src` | Formatting check (tabs, see `.prettierrc`)          |
+| `bunx tsc --noEmit -p .`    | Type check                                          |
+| `bun run build`             | Static production site in `dist/client`             |
+| `bun run serve`             | Serve the production build locally (`vite preview`) |
+
+Before you commit, run these and fix what fails:
+
+```bash
+bun run lint
+bunx prettier --check src
+bunx tsc --noEmit -p .
+bunx vitest run
+bun run build
+```
+
+## Routes
+
+Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
+
+| URL                     | `paths` call                      | Shows today                                                                 |
+| ----------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| `/`                     | `paths()`                         | Demo launcher with three cards. Becomes the sign-in page later.             |
+| `/dispatch`             | `paths.dispatch()`                | Trips table (mock data). Placeholders for summary figures, map, proposals.  |
+| `/dispatch/bookings`    | `paths.dispatch.bookings()`       | "Not designed yet" page                                                     |
+| `/dispatch/trips`       | `paths.dispatch.trips()`          | "Not designed yet" page                                                     |
+| `/dispatch/feeder-runs` | `paths.dispatch["feeder-runs"]()` | "Not designed yet" page                                                     |
+| `/dispatch/billing`     | `paths.dispatch.billing()`        | "Not designed yet" page                                                     |
+| `/shipper`              | `paths.shipper()`                 | The shipper's chat log (mock messages). Placeholder for the composer.       |
+| `/driver`               | `paths.driver()`                  | The driver's current trip and stop list. Placeholders for updates, actions. |
+| anything else           | (catch-all `[...404].tsx`)        | "Page Not Found"                                                            |
+
+Each area (`/dispatch`, `/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session, the user sees "You don't have access to this view". The dispatcher nav lives in `src/lib/nav.ts`.
+
+## Project layout
+
+```text
+src/
+  App.tsx            App shell: providers, router, top-level <Errored>/<Loading>, toaster
+  Document.tsx       HTML document wrapper
+  router.ts          Router and the typed `paths` helper
+  App.css            Our CSS: Tailwind import, Waypoint tokens, font fallbacks
+  solid-ui.css       Generated Solid UI theme. Never edit.
+  routes/            One file per route (see above)
+  components/        Waypoint components (AppProviders, AreaLayout, RequireRole,
+                     TripsTable, StopList, ChatLog, PageHeader, states, Placeholder)
+  components/ui/     Generated Solid UI components. We own this code, small edits are fine.
+  lib/
+    domain.ts        Domain types: Trip, Stop, Booking, Session, Role, ...
+    constants.ts     App name, page titles; shared prices, caps and rates go here
+    format.ts        formatYen, formatTimeJst, formatPercent
+    view.ts          Display text and badge variants (status labels, route label, load ratio)
+    nav.ts           Dispatcher navigation items
+    utils.ts         cn() class merger
+    api/             Data seam: WaypointApi interface, mock, fixtures, context
+    auth/            Auth seam: AuthClient interface, mock, context, hooks
+    data/            The hooks views use to read data (useTrips, useStops, ...)
+```
+
+Tests sit next to the code as `*.test.ts` and `*.test.tsx`.
+
+## Seams: swapping in a real backend and real auth
+
+Views never talk to a backend or auth provider directly. Two interfaces sit in between. Replace each with a real implementation and the views stay as they are.
+
+### Data
+
+- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`, `useMessages`). Each takes accessors and returns an async memo that the view reads under `<Loading>`.
+- The hooks call `useApi()`, which returns a `WaypointApi` ([`src/lib/api/types.ts`](src/lib/api/types.ts)) provided by `ApiProvider`.
+- Today the implementation is `createMockApi` with `fixtures.ts`. It is in memory, with a fixed delay (150 ms by default) and deep copies.
+
+To add a backend:
+
+1. Write a new implementation of `WaypointApi`, for example `src/lib/api/supabase.ts`.
+2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
+3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
+
+The interface is read-only today. Mutations (approve, confirm booking, snow mode, send message) are added to the interface together with their features, as `action(...)`s in Solid 2.0.
+
+### Auth
+
+- `AuthClient` ([`src/lib/auth/types.ts`](src/lib/auth/types.ts)) has three members: `session()`, `onChange(callback)` and `signOut()`. `AuthProvider` reloads the session whenever `onChange` fires.
+- `createAuthClient()` in `src/lib/auth/index.ts` is the one line to change. Today it returns `createMockAuth()`, a demo session with all three roles.
+- Views read the session with `useSession()` and `useHasRole()`. Pages take the driver's and shipper's ids from the session (`driverId`, `shipperId`), never hard-coded.
+- `RequireRole` is where a redirect to the sign-in page goes (see the comment in its fallback).
+- `signIn` is deliberately not in the interface. Sign-in methods depend on the provider, so it arrives with the sign-in page.
+
+`AppProviders` puts auth outside the API on purpose. A real API needs the signed-in user's token.
+
+### Sketch for Supabase
+
+This is a plan, not code that exists.
+
+- `session()` calls `supabase.auth.getUser()`, then reads a `profiles` row (roles, `driverId`, `shipperId`) keyed by the auth user id, and returns a `Session`.
+- `onChange` wraps `supabase.auth.onAuthStateChange` and returns its unsubscribe function.
+- `createSupabaseApi()` implements `WaypointApi` and maps rows to the domain types in `src/lib/domain.ts`.
+- Row-level security enforces rules such as "a driver sees only their own trip", so the client does not have to.
+- Firebase fits the same interface: `onAuthStateChanged` for `onChange`, and custom claims or Firestore for roles.
+
+### Testing with fakes
+
+`AppProviders` takes optional `api` and `auth` props, so tests pass fakes and nothing else changes. Examples:
+
+- `src/routes.test.tsx` renders the routes with `createMockApi(defaultFixtures, { latencyMs: 0 })` and `createMockAuth(demoSession, { latencyMs: 0 })`.
+- `src/components/AppProviders.test.tsx` tests the wiring.
+- `src/lib/data/data.test.tsx` gives the data hooks a hand-written `fakeApi` through `ApiProvider`.
+
+`src/seams.test.ts` fails if any file under `src/routes/` or `src/components/` imports the mock or fixtures modules directly. Views must go through the hooks and providers.
+
+## Conventions
+
+- **Money** is integer yen. `formatYen(2040)` gives `¥2,040`. Format only for display.
+- **Time** is a UTC ISO string in data and shown in JST with `formatTimeJst`.
+- **Loads** are in pallets.
+- **No hard-coded numbers in components.** Prices, caps and rates go in `src/lib/constants.ts`. Display text (status labels and similar) comes from `src/lib/view.ts`.
+- **Deterministic lists.** Sort stably and break ties by id, so the demo looks the same every run.
+- **Simulated data only.** Show a driver's location only while they are on shift.
+- **Each data panel gets its own** `<Errored>` and `<Loading>` (see `src/routes/dispatch/index.tsx`), so one failure does not blank the page. Error text is plain language.
+- **Solid 2.0, not React and not Solid 1.x.** Don't destructure props, `createEffect` takes two functions, stores are written through the draft. Details are in [`AGENTS.md`](AGENTS.md) and `node_modules/solid-js/CHEATSHEET.md`.
+
+## Styling
+
+### How Tailwind fits this stack
+
+- The `tailwindcss()` Vite plugin (from `@tailwindcss/vite`, registered in `vite.config.ts`) scans your source files for class names and generates exactly that CSS. There is no `tailwind.config.js`: v4 is configured in CSS.
+- `src/App.css` is the stylesheet: `@import "tailwindcss";` pulls in the preflight reset and the generated utilities, and it imports `solid-ui.css`. `src/App.tsx` imports it, so it flows into the prerendered document shell like any app CSS.
+- Preflight resets element defaults, so styling lives in `class` attributes. Site-wide element rules can go in `src/App.css` with `@layer base`.
+- If a class name doesn't apply, the scanner probably didn't see it. Class names must appear as complete strings in source (no runtime string-building).
+- Use theme tokens (`bg-primary`, `text-muted-foreground`) and merge classes with `cn()` from `@/lib/utils`.
 
 ### Solid UI
 
-`components.json` selects the Lyra style and maps `@/components/ui` to `src/components/ui`. Add components by name, for example a card.
+`components.json` selects the Lyra style and maps `@/components/ui` to `src/components/ui`. Solid UI is not an npm dependency: its CLI copies component source into the repo. Add components by name:
 
 ```bash
 bunx --bun solidui-cli@latest add card
 ```
 
-The CLI generates the theme in `src/solid-ui.css`. Put custom styles in `src/App.css` so they survive theme regeneration.
+Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, badge, button, card, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
 
-### Learn more on the [Solid Website](https://solidjs.com) and come chat with us on our [Discord](https://discord.com/invite/solidjs)
+### Theme
 
-## Available Scripts
+- We keep the Solid UI Lyra theme as generated.
+- Waypoint additions live in `src/App.css`: the tokens `status-approved`, `status-proposed`, `added` and `focus-ring` (with `-foreground` pairs and dark-mode values), the Japanese font fallbacks, and a visible focus outline.
+- `src/solid-ui.css` is generated. Never edit it, or your change is lost on regeneration.
 
-In the project directory, you can run:
+## Not built yet
 
-### `npm run dev`
-
-Runs the app in the development mode.<br>
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
-
-The page will reload if you make edits.<br>
-
-### `npm run build`
-
-Builds the static production site to `dist/client`, routes code-split, CSS pruned to the classes actually used.
-
-### `npm run serve`
-
-Serves the production build locally.
-
-### `npm test`
-
-Runs the test suite.
+- The map (MapLibre + deck.gl)
+- The chat flow (message composer, order parsing)
+- Matching and pricing
+- Snow mode
+- Approve and confirm
+- Live updates between views
+- A real backend
+- Sign-in
 
 ## Deployment
 
-Deploy the `dist/client` folder to any static host provider (netlify, surge, now, etc.)
-
-## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)
+`bun run build` prerenders the app shell into a static site in `dist/client`. There is no server and no `start` script. Deploy `dist/client` to any static host.
