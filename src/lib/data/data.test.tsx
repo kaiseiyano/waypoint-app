@@ -1,8 +1,8 @@
 import { render, screen } from "@solidjs/testing-library";
-import { createRoot, flush, Loading, For } from "solid-js";
+import { createRoot, createSignal, flush, Loading, For } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { ApiProvider, useApi, type WaypointApi } from "@/lib/api";
-import { useTrips } from "./index";
+import { useMessages, useStops, useTrips } from "./index";
 
 const fakeTrip = (id: string) =>
 	({ id, driverId: "D-X" }) as unknown as Awaited<
@@ -38,5 +38,70 @@ describe("api seam", () => {
 
 	it("throws outside a provider", () => {
 		expect(() => createRoot(() => useApi())).toThrow(/ApiProvider/);
+	});
+});
+
+describe("hooks follow their accessor", () => {
+	it("useStops refetches when the trip id signal changes", async () => {
+		const calls: string[] = [];
+		const api: WaypointApi = {
+			...fakeApi,
+			listStops: async (tripId) => {
+				calls.push(tripId);
+				return [{ id: `stop-of-${tripId}` }] as unknown as Awaited<
+					ReturnType<WaypointApi["listStops"]>
+				>;
+			},
+		};
+		const [tripId, setTripId] = createSignal("T-A");
+		function StopIds() {
+			const stops = useStops(() => tripId());
+			return <For each={stops()}>{(s) => <p>{s.id}</p>}</For>;
+		}
+		render(() => (
+			<ApiProvider api={api}>
+				<Loading fallback={<p>loading</p>}>
+					<StopIds />
+				</Loading>
+			</ApiProvider>
+		));
+		flush();
+		expect(await screen.findByText("stop-of-T-A")).toBeTruthy();
+		setTripId("T-B");
+		flush();
+		expect(await screen.findByText("stop-of-T-B")).toBeTruthy();
+		expect(screen.queryByText("stop-of-T-A")).toBeNull();
+		expect(calls).toEqual(["T-A", "T-B"]);
+	});
+
+	it("useMessages refetches when the shipper id signal changes", async () => {
+		const calls: string[] = [];
+		const api: WaypointApi = {
+			...fakeApi,
+			listMessages: async (shipperId) => {
+				calls.push(shipperId);
+				return [{ id: `msg-of-${shipperId}` }] as unknown as Awaited<
+					ReturnType<WaypointApi["listMessages"]>
+				>;
+			},
+		};
+		const [shipperId, setShipperId] = createSignal("S-A");
+		function MessageIds() {
+			const messages = useMessages(() => shipperId());
+			return <For each={messages()}>{(m) => <p>{m.id}</p>}</For>;
+		}
+		render(() => (
+			<ApiProvider api={api}>
+				<Loading fallback={<p>loading</p>}>
+					<MessageIds />
+				</Loading>
+			</ApiProvider>
+		));
+		flush();
+		expect(await screen.findByText("msg-of-S-A")).toBeTruthy();
+		setShipperId("S-B");
+		flush();
+		expect(await screen.findByText("msg-of-S-B")).toBeTruthy();
+		expect(calls).toEqual(["S-A", "S-B"]);
 	});
 });

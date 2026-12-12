@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
 import { NotFoundError } from "@/lib/api";
-import { ErrorState, LoadingState } from "./states";
+import { EmptyState, ErrorState, LoadingState } from "./states";
 
 describe("states", () => {
 	it("LoadingState has role=status", () => {
@@ -28,5 +28,16 @@ describe("states", () => {
 	it("ErrorState hides the button without reset", () => {
 		render(() => <ErrorState error="boom" />);
 		expect(screen.queryByText("Try again")).toBeNull();
+	});
+
+	it("EmptyState shows a title and no description", () => {
+		render(() => <EmptyState title="Nothing here" />);
+		expect(screen.getByRole("heading", { name: "Nothing here" })).toBeTruthy();
+		expect(document.querySelector("p")).toBeNull();
+	});
+
+	it("EmptyState shows the description when given", () => {
+		render(() => <EmptyState title="Nothing here" description="Try later." />);
+		expect(screen.getByText("Try later.")).toBeTruthy();
 	});
 });
