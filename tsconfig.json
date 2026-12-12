@@ -11,6 +11,9 @@
     "isolatedModules": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "noEmit": true,
 
     // Type Checking & Safety

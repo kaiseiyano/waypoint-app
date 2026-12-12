@@ -21,13 +21,15 @@ describe('<Counter />', () => {
   });
 
   test('a click re-runs one scope and trips no diagnostic', async () => {
-    // captureArtifact opens Solid's dev-mode channels around the scenario —
-    // diagnostics (coded reactive anti-patterns) and attribution (which
-    // scopes re-ran, and why) — and folds what they saw into one artifact.
+    // Solid UI checks the button's attributes on mount. Measure that separately
+    // so the click budget covers only the update.
+    const { artifact: mount, result: button } = await captureArtifact(
+      () => render(() => <Counter />).getByRole('button'),
+      { scenario: 'counter-mount' },
+    );
+    expectNoDiagnostics(mount);
     const { artifact } = await captureArtifact(
       () => {
-        const { getByRole } = render(() => <Counter />);
-        const button = getByRole('button');
         fireEvent.click(button);
         flush();
         expect(button).toHaveTextContent('Clicks: 1');
@@ -41,5 +43,6 @@ describe('<Counter />', () => {
     // text binding — and nothing else. Raise the budget only with a reason;
     // `artifact.attribution.reruns` says what ran and what caused it.
     expectRerunBudget(artifact, 1);
+    expect(artifact.attribution?.reruns).toHaveLength(1);
   });
 });

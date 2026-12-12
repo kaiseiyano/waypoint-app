@@ -1,6 +1,6 @@
 ## Solid `with-tailwindcss` template
 
-This is `basic` plus [Tailwind CSS](https://tailwindcss.com) v4 — same routes, same demo, same tests; the pages are restyled with utility classes and `src/App.css` shrinks to one line. The diff against `basic` is the documentation of what Tailwind changes.
+This app uses Solid 2, [Tailwind CSS](https://tailwindcss.com) v4 and [Solid UI](https://www.solid-ui.com/docs). The home page counter uses the Button from `@/components/ui/button`.
 
 **Deployment contract** (inherited from `basic`): zero server dependencies — `vite build` emits a purely static site; deploy `dist/client` anywhere. No server, no `start` script: Node hosts that run `npm start` after building (Firebase App Hosting, most buildpacks) need either the platform's static product or the SSR flip — see `basic`'s README.
 
@@ -15,13 +15,21 @@ Everything else — file-system routing, data loading, testing, the one-boolean 
 
 ## Usage
 
-Those templates dependencies are maintained via [pnpm](https://pnpm.io) via `pnpm up -Lri`.
-
-This is the reason you see a `pnpm-lock.yaml`. That being said, any package manager will work. This file can be safely be removed once you clone a template.
+Install the dependencies with Bun.
 
 ```bash
-$ npm install # or pnpm install or yarn install
+bun install
 ```
+
+### Solid UI
+
+`components.json` selects the Lyra style and maps `@/components/ui` to `src/components/ui`. Add components by name, for example a card.
+
+```bash
+bunx --bun solidui-cli@latest add card
+```
+
+The CLI generates the theme in `src/solid-ui.css`. Put custom styles in `src/App.css` so they survive theme regeneration.
 
 ### Learn more on the [Solid Website](https://solidjs.com) and come chat with us on our [Discord](https://discord.com/invite/solidjs)
 
