@@ -18,8 +18,9 @@ export default function NewBooking() {
 		toast.success(`Booked ${booking.id}.`);
 		navigate(paths.shipper());
 	};
+	// Page box as on the driver page; BookingForm caps its own width so the fields stay readable.
 	return (
-		<div class="mx-auto flex max-w-2xl flex-col gap-6">
+		<div class="mx-auto flex max-w-7xl flex-col gap-6">
 			<Title>{pageTitle("Book a load")}</Title>
 			<PageHeader
 				title="Book a load"
