@@ -2,11 +2,11 @@ import { Title } from "@solidjs/meta";
 import { Errored, Loading, Show } from "solid-js";
 import { MapLegend } from "@/components/MapLegend";
 import { PageHeader } from "@/components/PageHeader";
-import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StopList } from "@/components/StopList";
 import { TripActions } from "@/components/TripActions";
 import { TripMap } from "@/components/TripMap";
+import { TripUpdateList } from "@/components/TripUpdateList";
 import { Badge } from "@/components/ui/badge";
 import {
 	Card,
@@ -17,7 +17,12 @@ import {
 } from "@/components/ui/card";
 import { useSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/constants";
-import { useCurrentTrip, useStartTrip, useStops } from "@/lib/data";
+import {
+	useCurrentTrip,
+	useStartTrip,
+	useStops,
+	useTripUpdates,
+} from "@/lib/data";
 import type { Trip } from "@/lib/domain";
 import { formatPercent, formatTimeJst } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -30,13 +35,13 @@ import {
 } from "@/lib/view";
 
 // Desktop grid slots. Two columns (map 2fr, schedule 1fr); the map spans every row on the left.
-// On phones none of these apply: the DOM order (summary, map, stops, actions, dispatch) is the stack.
+// On phones none of these apply: the DOM order (summary, map, stops, actions, updates) is the stack.
 const SLOT_MAP =
 	"lg:sticky lg:top-4 lg:col-start-1 lg:row-span-4 lg:row-start-1";
 const SLOT_SUMMARY = "lg:col-start-2 lg:row-start-1";
 const SLOT_STOPS = "lg:col-start-2 lg:row-start-2";
 const SLOT_ACTIONS = "lg:col-start-2 lg:row-start-3";
-const SLOT_DISPATCH = "lg:col-start-2 lg:row-start-4";
+const SLOT_UPDATES = "lg:col-start-2 lg:row-start-4";
 
 /**
  * The map is a square on phones (full width, at most 75% of the screen height) and, from lg, as
@@ -70,6 +75,31 @@ function TripStops(props: { tripId: string }) {
 				<StopList stops={stops()} />
 			</section>
 		</>
+	);
+}
+
+function TripUpdatesBody(props: { tripId: string }) {
+	const updates = useTripUpdates(() => props.tripId);
+	return <TripUpdateList updates={updates()} />;
+}
+
+function TripUpdates(props: { tripId: string }) {
+	return (
+		<section
+			aria-labelledby="trip-updates"
+			class={cn("flex flex-col gap-2", SLOT_UPDATES)}
+		>
+			<h2 id="trip-updates" class="text-base font-medium">
+				Trip updates
+			</h2>
+			<Errored
+				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
+			>
+				<Loading fallback={<LoadingState />}>
+					<TripUpdatesBody tripId={props.tripId} />
+				</Loading>
+			</Errored>
+		</section>
 	);
 }
 
@@ -128,11 +158,7 @@ function DriverTrip(props: { driverId: string }) {
 						</Loading>
 					</Errored>
 					<TripActions trip={t()} onStart={start} class={SLOT_ACTIONS} />
-					<Placeholder
-						title="Updates from dispatch"
-						description="New pickups that dispatch adds to your trip appear here."
-						class={SLOT_DISPATCH}
-					/>
+					<TripUpdates tripId={t().id} />
 				</div>
 			)}
 		</Show>

@@ -6,6 +6,7 @@ import type {
 	Role,
 	Trip,
 	TripStatus,
+	TripUpdate,
 	TruckType,
 } from "./domain";
 
@@ -125,4 +126,23 @@ export function telHref(phone: string): string | undefined {
 	const digits = trimmed.replace(/\D/g, "");
 	if (!digits) return undefined;
 	return `tel:${trimmed.startsWith("+") ? "+" : ""}${digits}`;
+}
+
+/** "2 stops added by matching". Switches on `kind` so a new kind must be handled here. */
+export function tripUpdateTitle(update: TripUpdate): string {
+	switch (update.kind) {
+		case "stops_added": {
+			const n = update.stops.length;
+			return `${n} ${n === 1 ? "stop" : "stops"} added by matching`;
+		}
+		default: {
+			const unreachable: never = update.kind;
+			return unreachable;
+		}
+	}
+}
+
+/** "+28 min". */
+export function addedMinutesLabel(minutes: number): string {
+	return `+${minutes} min`;
 }

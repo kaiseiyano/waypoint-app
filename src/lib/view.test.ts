@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { BookingStatus, TripStatus } from "./domain";
+import type { BookingStatus, TripStatus, TripUpdate } from "./domain";
 import {
+	addedMinutesLabel,
 	bookingRouteLabel,
 	bookingStatusBadgeVariant,
 	bookingStatusLabel,
@@ -12,6 +13,7 @@ import {
 	tripStatusBadgeVariant,
 	tripStatusLabel,
 	telHref,
+	tripUpdateTitle,
 	truckTypeLabel,
 } from "./view";
 
@@ -124,5 +126,28 @@ describe("telHref", () => {
 	it("returns undefined without digits", () => {
 		expect(telHref("")).toBeUndefined();
 		expect(telHref("n/a")).toBeUndefined();
+	});
+});
+
+describe("trip update helpers", () => {
+	const update = (n: number): TripUpdate => ({
+		id: "U-1",
+		tripId: "T-1",
+		at: "2026-12-12T05:21:00Z",
+		kind: "stops_added",
+		addedMinutes: 10 * n,
+		stops: Array.from({ length: n }, (_, i) => ({
+			stopId: `S-${i}`,
+			placeName: `Place ${i}`,
+			kind: "pickup" as const,
+			addedMinutes: 10,
+		})),
+	});
+	it("titles by stop count", () => {
+		expect(tripUpdateTitle(update(1))).toBe("1 stop added by matching");
+		expect(tripUpdateTitle(update(2))).toBe("2 stops added by matching");
+	});
+	it("formats added minutes", () => {
+		expect(addedMinutesLabel(28)).toBe("+28 min");
 	});
 });

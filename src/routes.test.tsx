@@ -218,7 +218,7 @@ describe("driver page", () => {
 		await waitFor(() => expect(fake.instances).toHaveLength(1));
 	});
 
-	it("reads in the order summary, map, stops, actions", async () => {
+	it("reads in the order summary, map, stops, actions, updates", async () => {
 		driverTrip();
 		await screen.findByRole("region", { name: "Route" });
 		const nodes = [
@@ -226,6 +226,7 @@ describe("driver page", () => {
 			screen.getByRole("region", { name: "Route" }),
 			screen.getByRole("region", { name: "Today's stops" }),
 			screen.getByRole("heading", { name: "Trip actions" }),
+			await screen.findByRole("region", { name: "Trip updates" }),
 		];
 		for (let i = 0; i < nodes.length - 1; i++) {
 			expect(
@@ -233,6 +234,39 @@ describe("driver page", () => {
 					Node.DOCUMENT_POSITION_FOLLOWING,
 			).toBeTruthy();
 		}
+	});
+
+	it("lists the trip updates", async () => {
+		driverTrip();
+		const updates = await screen.findByRole("region", { name: "Trip updates" });
+		await waitFor(() =>
+			expect(updates).toHaveTextContent("2 stops added by matching"),
+		);
+		expect(updates).toHaveTextContent("+28 min");
+		expect(updates).toHaveTextContent("Uozu");
+	});
+
+	it("keeps the trip, stops and actions when the updates fail to load", async () => {
+		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: {
+				...base,
+				listTripUpdates: async () => {
+					throw new Error("Updates are unavailable.");
+				},
+			},
+		});
+		const updates = await screen.findByRole("region", { name: "Trip updates" });
+		expect(
+			await within(updates).findByText("Updates are unavailable."),
+		).toBeTruthy();
+		expect(screen.getByText("T-112")).toBeTruthy();
+		expect(
+			await screen.findByRole("region", { name: "Today's stops" }),
+		).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Trip actions" })).toBeTruthy();
+		await waitFor(() => expect(fake.instances).toHaveLength(1));
 	});
 
 	it("starts the trip without remounting the map or the stops", async () => {
