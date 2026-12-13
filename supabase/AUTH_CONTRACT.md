@@ -1,12 +1,12 @@
 # What sign-in needs from the database
 
-Sign-in is built and working on `feat/auth`. This note lists what it reads and writes in the database, so the new schema can keep supporting it. Names can change. Tell the frontend which ones did, and only one file needs remapping.
+The frontend and waypoint-backend share the following Supabase auth contract.
 
 ## How sign-in works
 
 - Users sign in with **Google only**, through Supabase Auth. The first sign-in creates the `auth.users` row.
 - There are two roles, `driver` and `shipper`. **Each account has exactly one**, or none yet. A new user picks one once on a welcome page and can't change it later.
-- The app is a static site. The browser is the only client and uses the publishable key, so **row level security (RLS) is the only guard**. There is no server of ours in between.
+- The browser reads its own profile and access row under row-level security (RLS). For delivery requests, waypoint-backend verifies the bearer token at `/auth/v1/user`, then reads the verified user's `user_access` row with that token and the publishable key. RLS applies to both clients.
 
 ## What the app reads
 
@@ -40,6 +40,8 @@ Missing rows are fine: the app shows the Google name, an empty org and no role. 
 
 ## Links to real drivers and shippers
 
+The API uses the link matching the first supported role. A user without that link owns records under `user:<verified UUID>` immediately after choosing a role. An admin can switch the user to a linked account later. Personal records remain separate.
+
 `driver_id` and `shipper_id` are plain text today because the data is still simulated. Once your schema has real `drivers` and `shippers` tables, make them foreign keys, or move the link onto those tables (for example `drivers.user_id`). Either works. The app only needs "this user's driver id" and "this user's shipper id" as strings. RLS on trips, stops and bookings can then check them, for example "a driver sees only their own trips".
 
 ## The migration that's already applied
@@ -53,4 +55,4 @@ Tell the frontend the new names. On our side the changes are:
 - `src/lib/auth/supabase.ts`: the `session()` queries, the `toSession()` mapping, `chooseRole` and `updateProfile`.
 - `bun run db:types` to regenerate `src/lib/supabase/database.types.ts`.
 
-Nothing else in the app talks to these tables.
+Coordinate any changes to `user_access` with the backend's `src/auth.rs` as well.

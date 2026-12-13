@@ -120,7 +120,7 @@ describe("apiErrorMessage", () => {
 		const wrongRole = new ApiError("forbidden", "Shipper account required.", {
 			status: 403,
 		});
-		expect(apiErrorMessage(unknown, "x")).toMatch(/doesn't recognise/);
+		expect(apiErrorMessage(unknown, "x")).toMatch(/sign in again/);
 		expect(apiErrorMessage(wrongRole, "x")).toMatch(/role/);
 	});
 	it("passes other API messages through", () => {

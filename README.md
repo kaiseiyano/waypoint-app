@@ -43,17 +43,17 @@ bun run build
 
 ### Run against the local backend
 
-1. In `waypoint-backend`, start the server: `cargo run`. It listens on `127.0.0.1:8080`. Set `WAYPOINT_DATA=<path>.json` to keep its data out of the repo.
-2. In this repo, set `VITE_API_URL=http://127.0.0.1:8080/api/v1` in `.env`, and leave the Supabase vars empty.
-3. Run `bun run dev` and open `http://localhost:3000`. The backend's CORS allows only `localhost` and `127.0.0.1` origins.
+1. Set `VITE_API_URL=http://127.0.0.1:8080/api/v1` in this repo's `.env`.
+2. For Google sign-in, follow [Sign-in setup](#sign-in-setup). Put the same project URL and publishable key in `waypoint-backend/.env` as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. For the offline demo, leave the frontend Supabase variables empty and omit both backend variables.
+3. Run `cargo run --locked` from `waypoint-backend`. Check the startup line for `Supabase auth` or `local demo auth`. Run `bun run dev` from this repo and open `http://localhost:3000`.
+
+With Google sign-in, the API verifies the Supabase access token and reads the caller's role from the same `user_access` row that `/welcome` updates. New users can start with their own records immediately. The backend keeps Supabase and demo data in separate files.
 
 With mock auth, the app sends the backend's demo token for the role you choose: `shipper-demo` (shipper `S-01`) or `driver-demo` (driver `D-01`). Both tokens are in the backend's `local.json`. The mock session is per tab, so use one tab per role. Check the backend on its own with curl:
 
 ```bash
 curl -i -H 'Authorization: Bearer driver-demo' 'http://127.0.0.1:8080/api/v1/drivers/me/schedule?after=0'
 ```
-
-Supabase sign-in sends the Supabase access token, which the backend does not accept yet. See [Not built yet](#not-built-yet).
 
 ## Routes
 
@@ -101,7 +101,7 @@ bun run db:types
 
 `supabase start` is only for running a local stack.
 
-**5. Link accounts by hand.** For now, an account is tied to a driver or shipper record in the dashboard: in the `user_access` table set `driver_id` (for example `D-01`) or `shipper_id` (for example `S-01`). To redo the welcome flow for a user, empty that user's `roles`. The app picks up dashboard edits on reload.
+**5. Optional account links.** An admin can set `user_access.driver_id` or `user_access.shipper_id` for a user who should access an existing account. The matching link overrides their personal records. Changing a link switches the records they can access without moving data.
 
 ## Project layout
 
@@ -160,7 +160,7 @@ Views never talk to a backend or auth provider directly. Two interfaces sit in b
 - `createApi(auth)` in `src/lib/api/index.ts` is the switch:
   - On the server (prerender): the mock, with no caller.
   - With `VITE_API_URL` set: `createRestApi` (`rest.ts`), which sends `auth.accessToken()` as the bearer token.
-  - Otherwise: `createMockApi` with `fixtures.ts`. It knows the caller from the session's role and linked id. The fixtures are the spec's own examples.
+  - Otherwise: `createMockApi` with `fixtures.ts`. It uses the session's role and the matching linked id or personal user id. The fixtures are the spec's own examples.
 - The mock keeps the backend's rules: the same shapes, ordering, 401 and 403 responses, 422 errors with `field`, and a new booking that stays `pending` for a moment before it is planned. Chilled loads stay unassigned.
 - Live data streams through `src/lib/api/poll.ts`:
   - `pollWhile` polls a booking, with backoff, while its status is `pending`.
@@ -296,7 +296,6 @@ jsdom has no WebGL, so tests mock MapLibre and the deck.gl overlay. `src/test/fa
 
 ## Not built yet
 
-- Backend sign-in for real accounts: waypoint-backend knows only the static demo tokens in its `local.json`. With Supabase sign-in, the app sends the Supabase access token, and the backend answers 401 until it can verify that token.
 - Live location sharing (`location` on `PUT /drivers/me`), road routes and changing ETAs on the map (see [Driver map](#driver-map))
 - Choosing a place on a map: ends that are not warehouses, warehouse locations and shift start places come from a fixed list of known places (`src/lib/places.ts`)
 - Pricing: the API has no price

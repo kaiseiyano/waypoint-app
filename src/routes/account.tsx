@@ -20,16 +20,14 @@ import type { ProfilePatch, Session } from "@/lib/domain";
 import { roleTitle } from "@/lib/view";
 
 const SAVE_FAILED = "Your changes weren't saved. Please try again.";
-const NOT_LINKED =
-	"Not linked yet. An admin links your account to your driver or shipper record.";
 
-/** "Linked to driver D-01", or the not-linked sentence. Only the user's own role counts. */
+/** Only the link for the user's current role applies. */
 function linkText(s: Session): string {
 	if (s.role === "driver" && s.driverId)
 		return `Linked to driver ${s.driverId}`;
 	if (s.role === "shipper" && s.shipperId)
 		return `Linked to shipper ${s.shipperId}`;
-	return NOT_LINKED;
+	return "Using your own Waypoint account.";
 }
 
 function ProfileForm() {

@@ -18,7 +18,7 @@ let warned = false;
  * THE DATA SWITCH. Picks the implementation:
  * - server (prerender): the mock with no caller, so the static shell never shows data;
  * - browser with `VITE_API_URL`: the REST client, sending `auth.accessToken()` as the bearer token;
- * - browser without it: the in-memory mock, which knows the caller from the session's role and fixture id.
+ * - browser without it: the in-memory mock, which identifies the caller from the session.
  */
 export function createApi(
 	auth: AuthClient,
@@ -36,14 +36,16 @@ export function createApi(
 	});
 }
 
-/** The mock's caller for a session: its role and linked fixture id, or null (401) without one. */
+/** Mirror backend ownership for simulated data. The REST client sends only the bearer token. */
 export function callerFromSession(
 	session: Awaited<ReturnType<AuthClient["session"]>>,
 ): MockCaller | null {
-	if (session?.role === "shipper" && session.shipperId)
-		return { role: "shipper", shipperId: session.shipperId };
-	if (session?.role === "driver" && session.driverId)
-		return { role: "driver", driverId: session.driverId };
+	if (!session?.userId) return null;
+	const personal = `user:${session.userId}`;
+	if (session.role === "shipper")
+		return { role: "shipper", shipperId: session.shipperId || personal };
+	if (session.role === "driver")
+		return { role: "driver", driverId: session.driverId || personal };
 	return null;
 }
 

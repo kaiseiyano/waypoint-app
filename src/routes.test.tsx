@@ -89,8 +89,8 @@ function scheduleAnswers(
 	};
 }
 
-const UNRECOGNISED =
-	"Waypoint doesn't recognise your account yet. Ask the Waypoint team to set it up.";
+const SESSION_REJECTED =
+	"We couldn't verify your session. Sign out and sign in again.";
 
 // Same route tree as the app, but on an in-memory history.
 function renderAt(
@@ -185,20 +185,26 @@ describe("routes", () => {
 		]);
 	});
 
-	it("/driver for an account the API doesn't know says so, with no map", async () => {
+	it("/driver asks the user to sign in again on a 401, with no map", async () => {
 		renderAt("/driver", {
-			session: { ...demoDriverSession, driverId: undefined },
+			session: demoDriverSession,
+			api: mockApiFor({ session: async () => null }),
 		});
-		expect(await screen.findByText(UNRECOGNISED)).toBeTruthy();
+		expect(await screen.findByText(SESSION_REJECTED)).toBeTruthy();
 		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
 		expect(fake.instances).toHaveLength(0);
 	});
 
-	it("/shipper for an account the API doesn't know says so", async () => {
+	it("/shipper asks the user to sign in again on a 401", async () => {
+		renderAt("/shipper", { api: mockApiFor({ session: async () => null }) });
+		expect(await screen.findByText(SESSION_REJECTED)).toBeTruthy();
+	});
+
+	it("/shipper works without an admin link and starts with no bookings", async () => {
 		renderAt("/shipper", {
 			session: { ...demoShipperSession, shipperId: undefined },
 		});
-		expect(await screen.findByText(UNRECOGNISED)).toBeTruthy();
+		expect(await screen.findByText("No bookings yet.")).toBeTruthy();
 	});
 
 	it("a shipper opening /driver is told it is for drivers", async () => {
@@ -277,7 +283,7 @@ describe("driver page", () => {
 
 	it("asks a driver with no truck yet to set one up, and shows no trips", async () => {
 		renderAt("/driver", {
-			session: { ...demoDriverSession, driverId: "D-09" },
+			session: { ...demoDriverSession, driverId: undefined },
 		});
 		expect(
 			await screen.findByRole("heading", {
@@ -890,14 +896,12 @@ describe("/account", () => {
 		expect(screen.getByText("—")).toBeTruthy();
 	});
 
-	it("says when the account isn't linked", async () => {
+	it("shows a personal account when there is no link", async () => {
 		renderAt("/account", {
 			session: { ...demoDriverSession, driverId: undefined },
 		});
 		expect(
-			await screen.findByText(
-				"Not linked yet. An admin links your account to your driver or shipper record.",
-			),
+			await screen.findByText("Using your own Waypoint account."),
 		).toBeTruthy();
 	});
 
