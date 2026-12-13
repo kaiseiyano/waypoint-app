@@ -168,7 +168,7 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 bunx --bun solidui-cli@latest add card
 ```
 
-Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, badge, button, card, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
+Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, avatar, badge, button, card, dropdown-menu, field, input, label, radio-group, separator, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
 
 ### Theme
 
