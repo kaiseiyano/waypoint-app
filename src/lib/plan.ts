@@ -8,5 +8,8 @@ export function planPriceText(): string {
 
 /** The shipper plan's price with its period: "¥4,500 / month". */
 export function planPriceWithPeriodText(): string {
-	return `${planPriceText()} / month`;
+	return `${planPriceText()} ${PLAN_PERIOD_TEXT}`;
 }
+
+/** The period shown beside the price: "/ month". */
+export const PLAN_PERIOD_TEXT = "/ month";
