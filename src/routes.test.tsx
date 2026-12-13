@@ -25,6 +25,19 @@ import { PROFILE_NAME_MAX, PROFILE_ORG_MAX } from "@/lib/constants";
 import type { Session } from "@/lib/domain";
 import { Router as AppRouter } from "@/router";
 
+// jsdom has no WebGL: keep real MapLibre and deck.gl out of the page tests.
+vi.mock("maplibre-gl", () => {
+	class FakeMap {
+		touchZoomRotate = { disableRotation() {} };
+		addControl() {}
+		on() {}
+		remove() {}
+	}
+	return { default: { Map: FakeMap }, Map: FakeMap };
+});
+vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
+vi.mock("@deck.gl/mapbox", () => ({ MapboxOverlay: class {} }));
+
 // Same route tree as the app, but on an in-memory history.
 function renderAt(
 	url: string,

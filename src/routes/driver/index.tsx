@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StopList } from "@/components/StopList";
+import { TripMap } from "@/components/TripMap";
 import { Badge } from "@/components/ui/badge";
 import {
 	Card,
@@ -19,9 +20,24 @@ import type { Trip } from "@/lib/domain";
 import { formatPercent, formatTimeJst } from "@/lib/format";
 import { loadRatio, routeLabel, truckTypeLabel } from "@/lib/view";
 
-function Stops(props: { tripId: string }) {
+function TripStops(props: { tripId: string }) {
 	const stops = useStops(() => props.tripId);
-	return <StopList stops={stops()} />;
+	return (
+		<>
+			<section aria-labelledby="route-map" class="flex flex-col gap-2">
+				<h2 id="route-map" class="text-base font-medium">
+					Route
+				</h2>
+				<TripMap />
+			</section>
+			<section aria-labelledby="todays-stops" class="flex flex-col gap-2">
+				<h2 id="todays-stops" class="text-base font-medium">
+					Today's stops
+				</h2>
+				<StopList stops={stops()} />
+			</section>
+		</>
+	);
 }
 
 function TripSummary(props: { trip: Trip }) {
@@ -61,20 +77,15 @@ function DriverTrip(props: { driverId: string }) {
 						title="Updates from dispatch"
 						description="New pickups that dispatch adds to your trip appear here."
 					/>
-					<section aria-labelledby="todays-stops" class="flex flex-col gap-2">
-						<h2 id="todays-stops" class="text-base font-medium">
-							Today's stops
-						</h2>
-						<Errored
-							fallback={(err, reset) => (
-								<ErrorState error={err()} reset={reset} />
-							)}
-						>
-							<Loading fallback={<LoadingState />}>
-								<Stops tripId={t().id} />
-							</Loading>
-						</Errored>
-					</section>
+					<Errored
+						fallback={(err, reset) => (
+							<ErrorState error={err()} reset={reset} />
+						)}
+					>
+						<Loading fallback={<LoadingState />}>
+							<TripStops tripId={t().id} />
+						</Loading>
+					</Errored>
 					<Placeholder
 						title="Trip actions"
 						description="Start trip and Call dispatch."
