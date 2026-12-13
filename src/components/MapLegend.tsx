@@ -48,15 +48,14 @@ export function MapLegend(props: {
 		props.labels?.[key] ?? DEFAULT_LABELS[key];
 	const hasAdded = () => props.stops.some((s) => s.addedByMatching);
 	return (
-		<div
-			role="group"
+		<ul
 			aria-label="Map key"
 			class="flex flex-wrap gap-x-5 gap-y-2 text-base text-foreground"
 		>
 			<For each={ITEMS}>
 				{(item) => (
 					<Show when={item.key !== "added" || hasAdded()}>
-						<div class="flex min-w-0 items-center gap-2">
+						<li class="flex min-w-0 items-center gap-2">
 							<span
 								aria-hidden="true"
 								class={[
@@ -67,10 +66,10 @@ export function MapLegend(props: {
 								{item.mark}
 							</span>
 							<span>{label(item.key)}</span>
-						</div>
+						</li>
 					</Show>
 				)}
 			</For>
-		</div>
+		</ul>
 	);
 }

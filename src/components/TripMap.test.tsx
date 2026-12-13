@@ -1,65 +1,15 @@
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({
-	instances: [] as {
-		options: Record<string, any>;
-		addControl: ReturnType<typeof vi.fn>;
-		fitBounds: ReturnType<typeof vi.fn>;
-		resize: ReturnType<typeof vi.fn>;
-		on: ReturnType<typeof vi.fn>;
-		remove: ReturnType<typeof vi.fn>;
-	}[],
-	overlays: [] as { props: unknown; setProps: ReturnType<typeof vi.fn> }[],
-	navs: [] as { options: unknown }[],
-	workerUrls: [] as { url: string; mapsBefore: number }[],
-	throwOnNew: false,
-}));
-
-vi.mock("maplibre-gl", () => {
-	class FakeMap {
-		options: Record<string, any>;
-		addControl = vi.fn();
-		fitBounds = vi.fn();
-		resize = vi.fn();
-		on = vi.fn();
-		handlers: Record<string, (e: unknown) => void> = {};
-		remove = vi.fn();
-		touchZoomRotate = { disableRotation: vi.fn() };
-		constructor(options: Record<string, any>) {
-			if (h.throwOnNew) throw new Error("no WebGL");
-			this.options = options;
-			h.instances.push(this);
-		}
-	}
-	class FakeNav {
-		options: unknown;
-		constructor(options: unknown) {
-			this.options = options;
-			h.navs.push(this);
-		}
-	}
-	const setWorkerUrl = (url: string) => {
-		h.workerUrls.push({ url, mapsBefore: h.instances.length });
-	};
-	return {
-		default: { Map: FakeMap, NavigationControl: FakeNav, setWorkerUrl },
-		Map: FakeMap,
-		NavigationControl: FakeNav,
-		setWorkerUrl,
-	};
-});
+vi.mock(
+	"maplibre-gl",
+	async () => (await import("@/test/fake-maplibre")).maplibreModule,
+);
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
-vi.mock("@deck.gl/mapbox", () => ({
-	MapboxOverlay: class {
-		props: unknown;
-		setProps = vi.fn();
-		constructor(props: unknown) {
-			this.props = props;
-			h.overlays.push(this);
-		}
-	},
-}));
+vi.mock(
+	"@deck.gl/mapbox",
+	async () => (await import("@/test/fake-maplibre")).deckMapboxModule,
+);
 
 vi.mock("@/lib/map-layers", () => ({
 	buildTripLayers: (stops: unknown[]) => [{ id: "fake", count: stops.length }],
@@ -76,14 +26,11 @@ import {
 } from "@/lib/constants";
 import { stopsBounds } from "@/lib/map";
 import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
+import { fake as h, resetFakeMaplibre } from "@/test/fake-maplibre";
 import { TripMap } from "./TripMap";
 
 beforeEach(() => {
-	h.instances.length = 0;
-	h.overlays.length = 0;
-	h.navs.length = 0;
-	h.workerUrls.length = 0;
-	h.throwOnNew = false;
+	resetFakeMaplibre();
 	vi.unstubAllGlobals();
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 });

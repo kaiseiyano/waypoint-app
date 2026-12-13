@@ -17,17 +17,17 @@ describe("MapLegend", () => {
 		]) {
 			expect(screen.getByText(t)).toBeTruthy();
 		}
-		expect(
-			screen.getByRole("group", { name: "Map key" }).children,
-		).toHaveLength(4);
+		const list = screen.getByRole("list", { name: "Map key" });
+		expect(list.children).toHaveLength(4);
+		expect(screen.getAllByRole("listitem")).toHaveLength(4);
 	});
 
 	it("hides 'Added by matching' when no stop was added", () => {
 		render(() => <MapLegend stops={plain} />);
 		expect(screen.queryByText("Added by matching")).toBeNull();
-		expect(
-			screen.getByRole("group", { name: "Map key" }).children,
-		).toHaveLength(3);
+		expect(screen.getByRole("list", { name: "Map key" }).children).toHaveLength(
+			3,
+		);
 	});
 
 	it("takes Japanese labels", () => {

@@ -2,7 +2,7 @@
 
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
-- **Driver:** gets a map and a schedule (coming). Today: the current trip and stop list.
+- **Driver:** sees today's trip on a map, with the stop schedule beside it. Updates from dispatch and trip actions are still placeholders.
 - **Shipper:** books loads with a form and sees their bookings. Today: the bookings list and the booking form.
 
 This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings) is still simulated and comes from an in-memory mock.
@@ -45,17 +45,17 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL              | `paths` call               | Shows today                                                                    |
-| ---------------- | -------------------------- | ------------------------------------------------------------------------------ |
-| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.       |
-| `/shipper`       | `paths.shipper()`          | "Your bookings": the shipper's bookings with status, and a "Book a load" link. |
-| `/shipper/new`   | `paths.shipper.new()`      | "Book a load": the booking form. On success: a toast, then back to the list.   |
-| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.    |
-| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).          |
-| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.   |
-| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                    |
-| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.    |
-| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                               |
+| URL              | `paths` call               | Shows today                                                                          |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------------ |
+| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.             |
+| `/shipper`       | `paths.shipper()`          | "Your bookings": the shipper's bookings with status, and a "Book a load" link.       |
+| `/shipper/new`   | `paths.shipper.new()`      | "Book a load": the booking form. On success: a toast, then back to the list.         |
+| `/driver`        | `paths.driver()`           | The driver's trip: summary, route map, stop list. Placeholders for actions, updates. |
+| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).                |
+| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.         |
+| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                          |
+| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.          |
+| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                                     |
 
 Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list. The shipper area uses it ("Your bookings", "Book a load"); the driver area has none.
 
@@ -97,7 +97,8 @@ src/
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
   components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
-                     AuthCard, GoogleSignInButton, FormError, BookingForm, BookingList, StopList, PageHeader,
+                     AuthCard, GoogleSignInButton, FormError, BookingForm, BookingList, StopList, TripMap,
+                     MapLegend, PageHeader,
                      states, Placeholder; TripsTable and NotDesignedYet are unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
@@ -111,6 +112,7 @@ src/
     auth/            Auth seam: AuthClient interface, mock, context, hooks
     supabase/        Lazy browser Supabase client (getSupabase) and generated DB types
     data/            The hooks views use to read data (useTrips, useStops, ...)
+    map*.ts          Driver map: helpers, colours, deck.gl layers, base map style (see Driver map)
 ```
 
 Tests sit next to the code as `*.test.ts` and `*.test.tsx`.
@@ -209,9 +211,56 @@ Never run `solidui-cli init`: it would overwrite the theme. Installed so far: al
 - Waypoint additions live in `src/App.css`: the tokens `status-approved`, `status-proposed`, `added`, `focus-ring` and `field-border` (with `-foreground` pairs and dark-mode values), the Japanese font fallbacks, a visible focus outline, and the `data-field-border` / `data-field-text` attributes that give form controls a 3:1 border, 16px text and a 48px height.
 - `src/solid-ui.css` is generated. Never edit it, or your change is lost on regeneration.
 
+## Driver map
+
+`/driver` shows today's trip on a map. It draws:
+
+- the route, a line through the stops in order (straight lines for now, not roads)
+- numbered stops: a square for the start and end, a circle for the stops between
+- stops added by matching, marked with a "+" and a different colour
+- a legend under the map. "Added by matching" appears only when the trip has such a stop.
+
+The map, the legend and the stop list all read one `useStops` call, so they never disagree. The map has a text summary for screen readers ("5 stops, Kanazawa depot to Niigata produce market, 2 added by matching."). Drivers scroll the page with one finger and move the map with two. "Show whole route" appears after they move it.
+
+### Modules
+
+| Module                         | Owns                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/map.ts`               | Pure helpers: stop bounds, route summary text, stop-to-coordinate mapping, offline error check.                                          |
+| `src/lib/map-colors.ts`        | The map's colours for the style and the layers. The legend's swatches are the `--map-*` variables in `src/App.css`, kept equal to these. |
+| `src/lib/map-layers.ts`        | `buildTripLayers(stops)`: the deck.gl layers (route, numbered stop badges, place names).                                                 |
+| `src/lib/map-style.ts`         | The MapLibre base map style (see below).                                                                                                 |
+| `src/components/TripMap.tsx`   | Creates MapLibre and the deck.gl overlay once, then only pushes new layers and refits the view.                                          |
+| `src/components/MapLegend.tsx` | The key: a list with a shape and text for each symbol, never colour alone.                                                               |
+
+Numbers (default view, padding, timings) are in the "Driver map" section of `src/lib/constants.ts`.
+
+### Base map
+
+The base map is [OpenFreeMap](https://openfreemap.org) "Positron" vector tiles (OpenStreetMap data, OpenMapTiles schema). We restyled it to our neutral palette and keep the style in the repo, in `map-style.ts`, so it does not depend on a hosted style file. The header of that file lists the changes. Licence: style code BSD-3-Clause, design CC-BY 4.0, data ODbL. The attribution OpenFreeMap requires is shown on the map (`MAP_ATTRIBUTION_HTML` in `constants.ts`). Do not remove it.
+
+Labels are in English. To change the language, change `MAP_LABEL_FIELD` in `map-style.ts`.
+
+### Lazy loading
+
+MapLibre, deck.gl, `map-layers` and `map-style` are loaded with dynamic `import()` inside `TripMap`, in `onSettled`. They load only when the driver page shows a map, and they never run during prerender. Other pages do not pay for them.
+
+### Offline
+
+The style starts with a plain background layer, and the route is drawn by deck.gl on top. With no network the tiles and labels fail quietly (those errors are ignored), and the driver still sees the route and the stops. If the map cannot start at all, it shows "Map unavailable. Every stop is in the list below."
+
+### Two gotchas
+
+- **MapLibre 6's worker needs `setWorkerUrl`.** MapLibre builds the worker's file name at runtime, which Vite cannot see, so it is neither bundled nor served. Vector tiles then never decode and the map stays blank. `TripMap` imports the worker with `?url` and passes it to `setWorkerUrl` before creating the map. Keep both.
+- **Do not make the map container `absolute inset-0`.** `maplibre-gl.css` is unlayered, so its `.maplibregl-map { position: relative }` beats Tailwind's layered utilities. An absolutely positioned container then collapses to 0 px. Give it a height (`size-full` inside a sized parent) instead.
+
+### Testing
+
+jsdom has no WebGL, so tests mock MapLibre and the deck.gl overlay. `src/test/fake-maplibre.ts` holds one shared fake. Mock it with `vi.mock("maplibre-gl", async () => (await import("@/test/fake-maplibre")).maplibreModule)` (and `deckMapboxModule` for `@deck.gl/mapbox`), call `resetFakeMaplibre()` in `beforeEach`, and assert on `fake.instances`, `fake.overlays` and the rest. Page tests for `/driver` are in `src/routes.test.tsx`.
+
 ## Not built yet
 
-- The driver's map (MapLibre + deck.gl) and schedule
+- Live driver location, road routes and changing ETAs on the map (see [Driver map](#driver-map))
 - The shipper's booking form
 - Matching and pricing
 - Snow mode
