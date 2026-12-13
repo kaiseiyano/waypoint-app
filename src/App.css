@@ -17,11 +17,22 @@
 	--status-proposed-foreground: oklch(0.4 0.09 70);
 	/* Load added by matching: the "Added" badge now, the added part of fill bars later. */
 	--added: oklch(0.95 0.04 250);
+	/* = STOP_ADDED_COLOR in src/lib/map-colors.ts, and --map-stop-added */
 	--added-foreground: oklch(0.38 0.14 255);
 	/* Keyboard focus outline. Lyra's ring (ring-1, 50% grey) is only ~1.4:1 on white. */
 	--focus-ring: oklch(0.45 0.2 260);
 	/* Border of form controls. Lyra's --input is ~1.3:1 on white; this is ~4.7:1 (WCAG 1.4.11 needs 3:1). */
 	--field-border: oklch(0.556 0 0);
+	/*
+	 * Driver map swatches for the legend. Light values only: the map stays light in both
+	 * themes. Same colours as src/lib/map-colors.ts (ROUTE_COLOR, STOP_PLANNED_COLOR,
+	 * STOP_ADDED_COLOR, STOP_ENDPOINT_COLOR); keep them equal.
+	 */
+	--map-route: rgb(63 63 70);
+	--map-stop-planned: rgb(107 114 128);
+	/* Equals --added-foreground above (light theme), clipped to sRGB. */
+	--map-stop-added: rgb(0 63 138);
+	--map-stop-endpoint: rgb(31 41 55);
 }
 
 .dark {
@@ -48,6 +59,10 @@
 	--color-added-foreground: var(--added-foreground);
 	--color-focus-ring: var(--focus-ring);
 	--color-field-border: var(--field-border);
+	--color-map-route: var(--map-route);
+	--color-map-stop-planned: var(--map-stop-planned);
+	--color-map-stop-added: var(--map-stop-added);
+	--color-map-stop-endpoint: var(--map-stop-endpoint);
 }
 
 /*
