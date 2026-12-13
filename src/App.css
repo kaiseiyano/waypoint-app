@@ -33,6 +33,11 @@
 	/* Equals --added-foreground above (light theme), clipped to sRGB. */
 	--map-stop-added: rgb(0 63 138);
 	--map-stop-endpoint: rgb(31 41 55);
+	/*
+	 * Driver's "trip started" bar: Tailwind red-600, the same in both themes (the dark
+	 * theme's --destructive is too light for white text). White on it is 4.8:1.
+	 */
+	--trip-live: oklch(0.577 0.245 27.325);
 }
 
 .dark {
@@ -63,6 +68,7 @@
 	--color-map-stop-planned: var(--map-stop-planned);
 	--color-map-stop-added: var(--map-stop-added);
 	--color-map-stop-endpoint: var(--map-stop-endpoint);
+	--color-trip-live: var(--trip-live);
 }
 
 /*

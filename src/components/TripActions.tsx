@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 const START_FAILED = "The trip didn't start. Please try again.";
 
-/** Start trip, until the trip is en route. */
+/** "Start trip"; once the trip is en route, a red "En route since …" bar in its place. */
 export function TripActions(props: {
 	trip: Trip;
 	/** Starts the trip; rejects with the reason on failure. */
@@ -47,7 +47,10 @@ export function TripActions(props: {
 			</h2>
 			<Switch>
 				<Match when={props.trip.status === "en_route"}>
-					<p class="text-base">
+					{/* Same size as "Start trip", but not a button: there is nothing to press once the
+					    trip is under way. */}
+					<p class="flex h-12 w-full items-center justify-center gap-2 bg-trip-live text-base font-medium text-white">
+						<span aria-hidden="true" class="size-2.5 rounded-full bg-white" />
 						<Show when={props.trip.startedAt} fallback="En route">
 							{(at) => (
 								<>

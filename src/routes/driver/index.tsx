@@ -28,12 +28,13 @@ import {
 } from "@/lib/view";
 
 // Desktop grid slots. Two columns (map 2fr, schedule 1fr); the map spans every row on the left.
-// On phones none of these apply: the DOM order (summary, map, stops, actions, updates) is the stack.
+// On phones none of these apply: the DOM order (actions, summary, map, stops, updates) is the stack.
+// Trip actions come first in both, so "Start trip" is the first thing the driver sees.
 const SLOT_MAP =
 	"lg:sticky lg:top-4 lg:col-start-1 lg:row-span-4 lg:row-start-1";
-const SLOT_SUMMARY = "lg:col-start-2 lg:row-start-1";
-const SLOT_STOPS = "lg:col-start-2 lg:row-start-2";
-const SLOT_ACTIONS = "lg:col-start-2 lg:row-start-3";
+const SLOT_ACTIONS = "lg:col-start-2 lg:row-start-1";
+const SLOT_SUMMARY = "lg:col-start-2 lg:row-start-2";
+const SLOT_STOPS = "lg:col-start-2 lg:row-start-3";
 const SLOT_UPDATES = "lg:col-start-2 lg:row-start-4";
 
 /**
@@ -135,6 +136,7 @@ function DriverTrip(props: { driverId: string }) {
 		>
 			{(t) => (
 				<div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start">
+					<TripActions trip={t()} onStart={start} class={SLOT_ACTIONS} />
 					<TripSummary trip={t()} />
 					<Errored
 						fallback={(err, reset) => (
@@ -153,7 +155,6 @@ function DriverTrip(props: { driverId: string }) {
 							<TripStops tripId={t().id} />
 						</Loading>
 					</Errored>
-					<TripActions trip={t()} onStart={start} class={SLOT_ACTIONS} />
 					<TripUpdates tripId={t().id} />
 				</div>
 			)}
