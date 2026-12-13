@@ -417,6 +417,24 @@ describe("shipper bookings", () => {
 });
 
 describe("redirects", () => {
+	it("/pricing stays put for a signed-out visitor", async () => {
+		renderAt("/pricing", { session: null });
+		expect(
+			await screen.findByRole("heading", { name: "Pricing" }),
+		).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+	});
+
+	it("/pricing stays put for a signed-in shipper", async () => {
+		renderAt("/pricing", { session: demoShipperSession });
+		expect(
+			await screen.findByRole("heading", { name: "Pricing" }),
+		).toBeTruthy();
+		expect(
+			await screen.findByRole("link", { name: "Open app" }),
+		).toHaveAttribute("href", "/shipper");
+	});
+
 	it("/ signed out goes to sign-in", async () => {
 		renderAt("/", { session: null });
 		expect(
