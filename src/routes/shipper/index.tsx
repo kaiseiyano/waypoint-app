@@ -38,7 +38,7 @@ function Bookings(props: { shipperId: string }) {
 	const bookings = useBookings(() => props.shipperId);
 	return (
 		<div class="flex flex-col gap-4">
-			<BookLink class="self-start" />
+			<BookLink class="w-full sm:w-auto sm:self-start" />
 			<Errored
 				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
 			>

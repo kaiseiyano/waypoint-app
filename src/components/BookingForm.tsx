@@ -5,16 +5,17 @@ import {
 	createOptimistic,
 	createSignal,
 	createStore,
+	flush,
 	For,
 	Show,
 } from "solid-js";
+import { ErrorSummary, type ErrorSummaryItem } from "@/components/ErrorSummary";
 import { FormError } from "@/components/FormError";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Field,
 	FieldDescription,
-	FieldError,
 	FieldLabel,
 	FieldLegend,
 	FieldSet,
@@ -29,7 +30,7 @@ import { isApiError } from "@/lib/api";
 import {
 	type BookingFormValues,
 	emptyBookingForm,
-	firstInvalidField,
+	BOOKING_FIELD_ORDER,
 	parseBookingForm,
 } from "@/lib/booking";
 import {
@@ -60,14 +61,39 @@ function FormField(props: {
 }) {
 	return (
 		<Field data-invalid={props.error ? "true" : undefined}>
-			<FieldLabel for={fieldId(props.name)}>{props.label}</FieldLabel>
+			<FieldLabel for={fieldId(props.name)} class="text-base font-medium">
+				{props.label}
+			</FieldLabel>
 			{props.children}
 			<Show when={props.description}>
-				<FieldDescription id={descriptionId(props.name)}>
+				<FieldDescription id={descriptionId(props.name)} class="text-sm">
 					{props.description}
 				</FieldDescription>
 			</Show>
-			<FieldError id={errorId(props.name)}>{props.error}</FieldError>
+			<Show when={props.error}>
+				{/* Not a live region: the summary announces on submit and the field's
+				    description is read on focus. Icon and text, so it is not colour alone. */}
+				<p
+					id={errorId(props.name)}
+					class="flex items-start gap-1.5 text-sm font-medium text-destructive"
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+						class="mt-0.5 size-4 shrink-0"
+					>
+						<circle cx="12" cy="12" r="10" />
+						<line x1="12" x2="12" y1="8" y2="12" />
+						<line x1="12" x2="12.01" y1="16" y2="16" />
+					</svg>
+					<span>{props.error}</span>
+				</p>
+			</Show>
 		</Field>
 	);
 }
@@ -81,10 +107,11 @@ function CheckField(props: {
 	onChange: (checked: boolean) => void;
 }) {
 	return (
-		<Field orientation="horizontal">
+		<Field orientation="horizontal" class="items-start gap-3">
 			<Checkbox
 				id={fieldId(props.name)}
-				class="size-6"
+				data-field-border=""
+				class="mt-2.5 size-6"
 				checked={props.checked}
 				onCheckedChange={(next) => props.onChange(next === true)}
 				disabled={props.disabled}
@@ -93,11 +120,18 @@ function CheckField(props: {
 				}
 			/>
 			<div class="flex flex-col gap-0.5">
-				<FieldLabel for={fieldId(props.name)} class="text-sm">
+				{/* min-h-11 and py: the label is the tap target, at least 44px tall. */}
+				<FieldLabel
+					for={fieldId(props.name)}
+					class="min-h-11 cursor-pointer items-center py-2 text-base font-medium"
+				>
 					{props.label}
 				</FieldLabel>
 				<Show when={props.description}>
-					<FieldDescription id={descriptionId(props.name)}>
+					<FieldDescription
+						id={descriptionId(props.name)}
+						class="-mt-1 text-sm"
+					>
 						{props.description}
 					</FieldDescription>
 				</Show>
@@ -120,6 +154,7 @@ export function BookingForm(props: {
 	// Optimistic: a plain signal written before the action would stay held until it settles.
 	const [pending, setPending] = createOptimistic(false);
 	const [error, setError] = createSignal<string | null>(null);
+	let summary: HTMLDivElement | undefined;
 
 	// A hint for the date pickers only; parseBookingForm is the real check.
 	const created = Date.now();
@@ -137,6 +172,11 @@ export function BookingForm(props: {
 	/** A field's error, once the field was touched or a submit was tried. */
 	const shown = (name: FieldName): string | undefined =>
 		attempted() || touched[name] ? errors()[name] : undefined;
+
+	// The summary's problems, in form order, as of the last submit. It changes only on submit
+	// (as GOV.UK's does): it's a live region, so updating it while someone types would make
+	// a screen reader interrupt them. The inline errors still update as fields are fixed.
+	const [summaryItems, setSummaryItems] = createSignal<ErrorSummaryItem[]>([]);
 
 	const text =
 		(name: FieldName) => (e: { currentTarget: { value: string } }) => {
@@ -172,10 +212,18 @@ export function BookingForm(props: {
 		setAttempted(true);
 		const result = parseBookingForm(form, new Date());
 		if (!result.ok) {
-			const first = firstInvalidField(result.errors);
-			if (first) document.getElementById(fieldId(first))?.focus();
+			setSummaryItems(
+				BOOKING_FIELD_ORDER.flatMap((name) => {
+					const message = result.errors[name];
+					return message ? [{ fieldId: fieldId(name), message }] : [];
+				}),
+			);
+			// The summary links to each field; focus it so it is read once.
+			flush();
+			summary?.focus();
 			return;
 		}
+		setSummaryItems([]);
 		void book(result.input);
 	};
 
@@ -190,17 +238,29 @@ export function BookingForm(props: {
 				.join(" ") || undefined,
 		"aria-invalid": shown(name) ? ("true" as const) : undefined,
 		disabled: pending(),
+		"data-field-border": "",
 	});
 
 	return (
 		<form
 			onSubmit={submit}
-			class="flex max-w-2xl flex-col gap-6"
+			class="flex max-w-2xl flex-col gap-8"
 			novalidate
 			aria-busy={pending() ? "true" : undefined}
 		>
+			<p class="text-base text-muted-foreground">
+				Please answer every question. Tick the boxes under “Special handling”
+				only if they apply.
+			</p>
+
+			<Show when={summaryItems().length > 0}>
+				<ErrorSummary items={summaryItems()} ref={(el) => (summary = el)} />
+			</Show>
+
 			<FieldSet>
-				<FieldLegend>What</FieldLegend>
+				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
+					What
+				</FieldLegend>
 				<div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
 					<FormField
 						name="cargo"
@@ -210,7 +270,7 @@ export function BookingForm(props: {
 					>
 						<Input
 							{...inputProps("cargo", true)}
-							class="h-11 text-sm"
+							data-field-text=""
 							value={form.cargo}
 							onInput={text("cargo")}
 							onBlur={touch("cargo")}
@@ -224,7 +284,7 @@ export function BookingForm(props: {
 					>
 						<Input
 							{...inputProps("pallets", true)}
-							class="h-11 text-sm"
+							data-field-text=""
 							// Text, not type="number": a number input reports "" for a half-typed "2.", and
 							// rewriting that would wipe it. inputmode still brings up the number keypad.
 							type="text"
@@ -239,13 +299,16 @@ export function BookingForm(props: {
 			</FieldSet>
 
 			<FieldSet>
-				<FieldLegend>Where</FieldLegend>
+				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
+					Where
+				</FieldLegend>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<For each={PLACE_FIELDS}>
 						{(f) => (
 							<FormField name={f.name} label={f.label} error={shown(f.name)}>
 								<NativeSelect
 									{...inputProps(f.name, false)}
+									data-field-text=""
 									value={form[f.name]}
 									onChange={(e) => {
 										text(f.name)(e);
@@ -270,7 +333,9 @@ export function BookingForm(props: {
 			</FieldSet>
 
 			<FieldSet>
-				<FieldLegend>When</FieldLegend>
+				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
+					When
+				</FieldLegend>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<For each={TIME_FIELDS}>
 						{(f) => (
@@ -282,7 +347,7 @@ export function BookingForm(props: {
 							>
 								<Input
 									{...inputProps(f.name, true)}
-									class="h-11 text-sm"
+									data-field-text=""
 									type="datetime-local"
 									min={minTime}
 									max={maxTime}
@@ -299,7 +364,9 @@ export function BookingForm(props: {
 			</FieldSet>
 
 			<FieldSet>
-				<FieldLegend>Needs</FieldLegend>
+				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
+					Special handling (only if needed)
+				</FieldLegend>
 				<CheckField
 					name="chilled"
 					label="Needs a chilled truck"
@@ -321,7 +388,7 @@ export function BookingForm(props: {
 			<div class="flex flex-col gap-2">
 				<Button
 					type="submit"
-					class="h-11 self-start text-sm"
+					class="h-12 w-full text-base sm:w-auto sm:self-start sm:px-8"
 					disabled={pending()}
 					aria-busy={pending() ? "true" : undefined}
 				>
@@ -330,7 +397,7 @@ export function BookingForm(props: {
 					</Show>
 					{pending() ? "Booking…" : "Book this load"}
 				</Button>
-				<p class="text-sm text-muted-foreground">
+				<p class="text-base text-muted-foreground">
 					You'll see the price as soon as it's booked.
 				</p>
 			</div>

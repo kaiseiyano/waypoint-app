@@ -213,11 +213,10 @@ describe("shipper bookings", () => {
 				.slice(1)
 				.map((o) => o.textContent),
 		).toEqual(defaultFixtures.places.map((p) => p.name).sort());
+		// The nav is the way back: no second "Back" link.
 		expect(
-			screen
-				.getByRole("link", { name: "Back to your bookings" })
-				.getAttribute("href"),
-		).toBe("/shipper");
+			screen.queryByRole("link", { name: "Back to your bookings" }),
+		).toBeNull();
 	});
 
 	it("/shipper/new without a shipperId says the account isn't linked", async () => {

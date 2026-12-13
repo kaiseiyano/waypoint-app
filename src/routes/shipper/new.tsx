@@ -25,12 +25,6 @@ export default function NewBooking() {
 				title="Book a load"
 				description="Tell us what you're sending and when. We'll find a truck."
 			/>
-			<a
-				href={paths.shipper()}
-				class="self-start text-sm font-semibold text-primary underline underline-offset-4"
-			>
-				Back to your bookings
-			</a>
 			<Errored
 				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
 			>

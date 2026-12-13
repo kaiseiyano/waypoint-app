@@ -205,7 +205,7 @@ Never run `solidui-cli init`: it would overwrite the theme. Installed so far: al
 ### Theme
 
 - We keep the Solid UI Lyra theme as generated.
-- Waypoint additions live in `src/App.css`: the tokens `status-approved`, `status-proposed`, `added` and `focus-ring` (with `-foreground` pairs and dark-mode values), the Japanese font fallbacks, and a visible focus outline.
+- Waypoint additions live in `src/App.css`: the tokens `status-approved`, `status-proposed`, `added`, `focus-ring` and `field-border` (with `-foreground` pairs and dark-mode values), the Japanese font fallbacks, a visible focus outline, and the `data-field-border` / `data-field-text` attributes that give form controls a 3:1 border, 16px text and a 48px height.
 - `src/solid-ui.css` is generated. Never edit it, or your change is lost on regeneration.
 
 ## Not built yet

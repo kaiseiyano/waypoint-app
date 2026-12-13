@@ -40,7 +40,7 @@ export function AreaLayout(props: {
 										href={item.href}
 										class={cn(
 											buttonVariants({ variant: "ghost" }),
-											"aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:underline aria-[current=page]:underline-offset-4",
+											"h-11 px-3 text-sm aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:underline aria-[current=page]:underline-offset-4",
 										)}
 									>
 										{item.label}

@@ -1,5 +1,11 @@
 import { captureArtifact, expectNoDiagnostics } from "@solidjs/diagnostics";
-import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, ApiProvider, type WaypointApi } from "@/lib/api";
@@ -105,38 +111,73 @@ describe("BookingForm", () => {
 		expect(document.querySelector("[aria-invalid]")).toBeNull();
 	});
 
-	it("shows only the cargo error after blurring the empty cargo field", () => {
+	it("shows only the cargo error after blurring the empty cargo field, and it is not a live alert", () => {
 		setup(async () => booked);
 		fireEvent.blur(label("What are you sending?"));
 		flush();
-		const alerts = screen.getAllByRole("alert");
-		expect(alerts).toHaveLength(1);
-		expect(alerts[0]).toHaveTextContent("Say what you're sending.");
+		// Per-field errors are not live regions: a screen reader reads them as the field's description.
+		expect(screen.queryAllByRole("alert")).toHaveLength(0);
+		const errors = document.querySelectorAll("[id$='-error']");
+		expect(errors).toHaveLength(1);
+		expect(errors[0]).toHaveTextContent("Say what you're sending.");
 		expect(label("What are you sending?")).toHaveAttribute(
 			"aria-invalid",
 			"true",
 		);
 		expect(
 			label("What are you sending?").getAttribute("aria-describedby"),
-		).toContain(alerts[0]!.id);
+		).toContain(errors[0]!.id);
 	});
 
-	it("submitting an empty form shows every error, focuses cargo, and does not call the api", () => {
+	it("submitting an empty form shows every error, focuses the summary, and does not call the api", () => {
 		const createBooking = vi.fn(async () => booked);
 		setup(createBooking);
 		fireEvent.click(submitButton());
 		flush();
-		for (const message of [
-			"Say what you're sending.",
-			"Enter how many pallets.",
-			"Choose where to pick up.",
-			"Choose where it's going.",
-			"Choose when it's ready.",
-			"Choose when it must arrive.",
-		])
-			expect(screen.getByText(message)).toBeTruthy();
-		expect(document.activeElement).toBe(label("What are you sending?"));
+		const messages = [
+			["booking-cargo", "Say what you're sending."],
+			["booking-pallets", "Enter how many pallets."],
+			["booking-pickupId", "Choose where to pick up."],
+			["booking-dropoffId", "Choose where it's going."],
+			["booking-readyAt", "Choose when it's ready."],
+			["booking-deliverBy", "Choose when it must arrive."],
+		] as const;
+		// Each message is shown inline and again in the summary.
+		for (const [, message] of messages)
+			expect(screen.getAllByText(message)).toHaveLength(2);
 		expect(createBooking).not.toHaveBeenCalled();
+
+		// The summary is the one alert; it has the focus and links to each field in form order.
+		const alert = screen.getByRole("alert");
+		expect(alert).toHaveAccessibleName("Please fix these before booking");
+		expect(document.activeElement).toBe(alert);
+		const links = within(alert).getAllByRole("link");
+		expect(links.map((a) => a.getAttribute("href"))).toEqual(
+			messages.map(([id]) => `#${id}`),
+		);
+		expect(links.map((a) => a.textContent)).toEqual(messages.map(([, m]) => m));
+		fireEvent.click(links[0]!);
+		expect(document.activeElement).toBe(label("What are you sending?"));
+	});
+
+	it("shows no summary until a submit is tried, and updates it only on the next submit", () => {
+		setup(async () => booked);
+		fireEvent.blur(label("What are you sending?"));
+		flush();
+		expect(screen.queryByRole("alert")).toBeNull();
+		fireEvent.click(submitButton());
+		flush();
+		const links = () => within(screen.getByRole("alert")).getAllByRole("link");
+		expect(links()).toHaveLength(6);
+		// Typing doesn't change the live region (no interruptions); the inline error goes.
+		input("What are you sending?", "Plums");
+		expect(links()).toHaveLength(6);
+		expect(document.getElementById("booking-cargo-error")).toBeNull();
+		// The next submit lists only what's left.
+		fireEvent.click(submitButton());
+		flush();
+		expect(links()).toHaveLength(5);
+		expect(screen.getByRole("alert")).toHaveFocus();
 	});
 
 	it("says when Deliver by is before Ready from", () => {
@@ -146,8 +187,8 @@ describe("BookingForm", () => {
 		fireEvent.blur(label("Deliver by"));
 		flush();
 		expect(
-			screen.getByText("Deliver by must be after Ready from."),
-		).toBeTruthy();
+			document.getElementById("booking-deliverBy-error"),
+		).toHaveTextContent("Deliver by must be after Ready from.");
 	});
 
 	it("keeps a half-typed pallets value when its error appears", () => {
@@ -156,7 +197,9 @@ describe("BookingForm", () => {
 		input("Pallets", "2.");
 		expect(label("Pallets")).toHaveValue("2.");
 		expect(label("Pallets")).toHaveAttribute("aria-invalid", "true");
-		expect(screen.getByText("Enter a number, like 2 or 2.5.")).toBeTruthy();
+		expect(document.getElementById("booking-pallets-error")).toHaveTextContent(
+			"Enter a number, like 2 or 2.5.",
+		);
 		input("Pallets", "2.5");
 		expect(label("Pallets")).not.toHaveAttribute("aria-invalid");
 	});
