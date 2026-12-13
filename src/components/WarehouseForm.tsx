@@ -168,8 +168,8 @@ export function WarehouseForm(props: {
 		disabled: pending(),
 		"aria-invalid": shown(field) ? ("true" as const) : undefined,
 		"aria-describedby": describedBy(fieldId, hasDescription, shown(field)),
-		onInput: (e: { currentTarget: { value: string } }) =>
-			setTop(field, e.currentTarget.value),
+		// onValueChange, not onInput: a controlled <Input> puts `value` back before onInput runs.
+		onValueChange: (value: string) => setTop(field, value),
 	});
 
 	return (
@@ -324,8 +324,8 @@ export function WarehouseForm(props: {
 												false,
 												rowError(i(), "availablePallets"),
 											)}
-											onInput={(e) =>
-												setRow(i(), "availablePallets", e.currentTarget.value)
+											onValueChange={(value) =>
+												setRow(i(), "availablePallets", value)
 											}
 										/>
 									</FormField>

@@ -213,8 +213,8 @@ export function DriverForm(props: {
 							true,
 							shown(errors().capacityPallets),
 						)}
-						onInput={(e) => {
-							const value = e.currentTarget.value;
+						// onValueChange, not onInput: a controlled <Input> puts `value` back before onInput runs.
+						onValueChange={(value) => {
 							setForm((f) => {
 								f.capacityPallets = value;
 							});
