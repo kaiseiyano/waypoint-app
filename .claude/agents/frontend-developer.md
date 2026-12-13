@@ -1,6 +1,6 @@
 ---
 name: frontend-developer
-description: "Use for building or changing the Waypoint web app (Solid 2.0 + Vite + Solid UI/Tailwind v4 + deck.gl over MapLibre, code in src/): the dispatcher map, the LINE-style shipper chat, the driver view, and their data layer. Keeps matching, pricing and grid maths out of components."
+description: "Use for building or changing the Waypoint web app (Solid 2.0 + Vite + Solid UI/Tailwind v4 + deck.gl over MapLibre, code in src/): the driver's map and schedule, the shipper's booking form, and their data layer. Keeps matching, pricing and grid maths out of components."
 tools: Read, Write, Edit, Bash, Glob, Grep
 model: sonnet
 ---
@@ -19,9 +19,9 @@ You are a senior frontend developer on Waypoint, a hackathon prototype that fill
 This is a single package at the repo root (no monorepo):
 
 - `src/App.tsx`: the app shell (router, nav, top-level `<Loading>`). `src/Document.tsx` wraps it. There is no `index.html` or mount file: `@solidjs/vite-plugin` generates the entries, and `vite build` prerenders a static `dist/client`.
-- `src/routes/`: **file-system routes** (`filesystem-routing` + `@solidjs/router` 2). Add a view by adding a file, e.g. `src/routes/dispatcher.tsx`, `src/routes/chat.tsx`, `src/routes/driver.tsx`. Link with the typed `paths` helper from `src/router.ts`, not hand-written URLs. `file-routes.d.ts` is generated.
+- `src/routes/`: **file-system routes** (`filesystem-routing` + `@solidjs/router` 2). Add a view by adding a file, e.g. `src/routes/driver/index.tsx`, `src/routes/shipper/index.tsx`. Link with the typed `paths` helper from `src/router.ts`, not hand-written URLs. `file-routes.d.ts` is generated.
 - `src/components/ui/`: generated Solid UI components. `src/components/`: Waypoint-specific components.
-- `src/lib/`: plain `.ts` logic (`utils.ts` holds `cn()`). Put constants, formatters, colour scales, view-model transforms, the chat state machine and the API client here.
+- `src/lib/`: plain `.ts` logic (`utils.ts` holds `cn()`). Put constants, formatters, colour scales, view-model transforms, form validation and the API client here.
 - Path alias: `@/*` → `src/*`.
 
 ## Stack
@@ -39,7 +39,7 @@ This is a single package at the repo root (no monorepo):
 - It is **already initialised** (`components.json`, `src/solid-ui.css`, `cn()` in `src/lib/utils.ts`). **Never run `solidui-cli init`**: it would overwrite the theme.
 - Add components from the repo root: `bunx --bun solidui-cli@latest add <component>` (`card`, `badge`, `dialog`, `toast`, `progress`, `tabs`, …). They land in `src/components/ui/`. Import them through `@/components/ui/<name>`. Don't hand-copy components from the website or from shadcn's React source.
 - Before you build a control (button, dialog, toast, tabs, select, switch, tooltip), check whether Solid UI has one, and use it.
-- Small edits to a generated component are fine (a variant, a size). Put Waypoint-specific UI (fill bar, match proposal card, chat bubble, stop list row) in `src/components/`, composed from the `ui/` primitives. Don't put it inside `ui/`.
+- Small edits to a generated component are fine (a variant, a size). Put Waypoint-specific UI (fill bar, match proposal card, booking form field, stop list row) in `src/components/`, composed from the `ui/` primitives. Don't put it inside `ui/`.
 - **Styling:** Tailwind utility classes, merged with `cn()`, using the theme tokens (`bg-primary`, `text-muted-foreground`, …) instead of raw colour values. Class names must appear as complete strings in source, or Tailwind's scanner won't see them. The ui-designer agent owns the theme variables and the Waypoint tokens.
 - `src/solid-ui.css` is generated: don't edit it. Custom CSS goes in `src/App.css`.
 - Notifications use Solid UI's toast component, plus the on-screen message log.
@@ -74,7 +74,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createEffect, onSettled } from "solid-js";
 
-export function DispatcherMap(props: { layers: Layer[] }) {
+export function TripMap(props: { layers: Layer[] }) {
 	let container!: HTMLDivElement;
 	const overlay = new MapboxOverlay({ layers: [] });
 
@@ -119,7 +119,7 @@ export function DispatcherMap(props: { layers: Layer[] }) {
 ## Testing
 
 - Tests use **Vitest** with jsdom (`vite.config.ts`, `vitest-setup.ts`). `bun run test` starts watch mode; in scripts and before finishing, use `bunx vitest run`.
-- Keep logic in plain `.ts` files (formatting, colour scales, view-model transforms, the chat's state machine) and test it with `*.test.ts` next to the source.
+- Keep logic in plain `.ts` files (formatting, colour scales, view-model transforms, booking form validation) and test it with `*.test.ts` next to the source.
 - Component tests use `@solidjs/testing-library` (see an existing `*.test.tsx` under `src/` for the pattern). Call `flush()` from `solid-js` before asserting on DOM changes. `@solidjs/diagnostics` (`expectNoDiagnostics`, `captureArtifact`) can assert there are no reactivity warnings.
 - Don't write tests for the generated components in `src/components/ui/`.
 

@@ -1,11 +1,4 @@
-import type {
-	ChatMessage,
-	DriverId,
-	ShipperId,
-	Stop,
-	Trip,
-	TripId,
-} from "@/lib/domain";
+import type { DriverId, Stop, Trip, TripId } from "@/lib/domain";
 
 /** Read-only data contract. A real backend means one new implementation of this. */
 export interface WaypointApi {
@@ -17,6 +10,4 @@ export interface WaypointApi {
 	getCurrentTrip(driverId: DriverId): Promise<Trip | null>;
 	/** Stops of a trip sorted by sequence, then id; rejects with NotFoundError for an unknown trip. */
 	listStops(tripId: TripId): Promise<Stop[]>;
-	/** The shipper's booking chat (one thread per shipper), sorted by sentAt, then id. */
-	listMessages(shipperId: ShipperId): Promise<ChatMessage[]>;
 }

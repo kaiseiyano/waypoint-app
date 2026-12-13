@@ -2,7 +2,7 @@
 // Plain createMemo for now; createProjection (keyed reconciliation) can replace it once mutations land.
 import { createMemo } from "solid-js";
 import { useApi } from "@/lib/api";
-import type { DriverId, ShipperId, TripId } from "@/lib/domain";
+import type { DriverId, TripId } from "@/lib/domain";
 
 export function useTrips() {
 	const api = useApi();
@@ -22,9 +22,4 @@ export function useCurrentTrip(driverId: () => DriverId) {
 export function useStops(tripId: () => TripId) {
 	const api = useApi();
 	return createMemo(() => api.listStops(tripId()));
-}
-
-export function useMessages(shipperId: () => ShipperId) {
-	const api = useApi();
-	return createMemo(() => api.listMessages(shipperId()));
 }

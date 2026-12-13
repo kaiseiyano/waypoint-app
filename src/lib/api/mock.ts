@@ -1,4 +1,4 @@
-import type { ChatMessage, Stop, Trip } from "@/lib/domain";
+import type { Stop, Trip } from "@/lib/domain";
 import { NotFoundError } from "./errors";
 import type { Fixtures } from "./fixtures";
 import type { WaypointApi } from "./types";
@@ -56,11 +56,5 @@ export function createMockApi(
 					.filter((s) => s.tripId === tripId)
 					.sort((a, b) => a.sequence - b.sequence || byId(a, b));
 			}),
-		listMessages: (shipperId) =>
-			respond((): ChatMessage[] =>
-				data.messages
-					.filter((m) => m.threadId === shipperId)
-					.sort((a, b) => byTime(a.sentAt, b.sentAt) || byId(a, b)),
-			),
 	};
 }

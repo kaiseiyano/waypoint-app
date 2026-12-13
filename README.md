@@ -3,9 +3,9 @@
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
 - **Driver:** gets a map and a schedule (coming). Today: the current trip and stop list.
-- **Shipper:** books loads with a form (coming). Today: a placeholder page showing a log of mock messages.
+- **Shipper:** books loads with a form (coming). Today: a placeholder page for the booking form.
 
-This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings, messages) is still simulated and comes from an in-memory mock.
+This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings) is still simulated and comes from an in-memory mock.
 
 Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra style), Vitest, oxlint and Prettier. Bun is the package manager. Solid 2.0 differs a lot from Solid 1.x and React: read [`AGENTS.md`](AGENTS.md) before you write components.
 
@@ -45,16 +45,16 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL              | `paths` call               | Shows today                                                                   |
-| ---------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.      |
-| `/shipper`       | `paths.shipper()`          | The shipper's page: a log of mock messages. Placeholder for the booking form. |
-| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.   |
-| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).         |
-| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.  |
-| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                   |
-| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.   |
-| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                              |
+| URL              | `paths` call               | Shows today                                                                  |
+| ---------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.     |
+| `/shipper`       | `paths.shipper()`          | The shipper's page. Placeholder for the booking form.                        |
+| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.  |
+| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
+| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
+| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                  |
+| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.  |
+| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                             |
 
 Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list, which no area uses today.
 
@@ -95,7 +95,7 @@ src/
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
   components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
-                     AuthCard, GoogleSignInButton, FormError, StopList, ChatLog, PageHeader,
+                     AuthCard, GoogleSignInButton, FormError, StopList, PageHeader,
                      states, Placeholder; TripsTable and NotDesignedYet are unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
@@ -118,7 +118,7 @@ Views never talk to a backend or auth provider directly. Two interfaces sit in b
 
 ### Data
 
-- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`, `useMessages`). Each takes accessors and returns an async memo that the view reads under `<Loading>`.
+- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`). Each takes accessors and returns an async memo that the view reads under `<Loading>`.
 - The hooks call `useApi()`, which returns a `WaypointApi` ([`src/lib/api/types.ts`](src/lib/api/types.ts)) provided by `ApiProvider`.
 - Today the implementation is `createMockApi` with `fixtures.ts`. It is in memory, with a fixed delay (150 ms by default) and deep copies.
 

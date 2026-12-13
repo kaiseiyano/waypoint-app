@@ -1,12 +1,11 @@
 // All companies, people and numbers here are simulated demo data.
 // Demo day is 2026-12-12. Times are JST in comments, stored as UTC ISO strings (JST = UTC+9).
 // Arrays are deliberately in scrambled order: the mock must sort them.
-import type { ChatMessage, Place, Stop, Trip } from "@/lib/domain";
+import type { Place, Stop, Trip } from "@/lib/domain";
 
 export type Fixtures = {
 	trips: Trip[];
 	stops: Stop[];
-	messages: ChatMessage[];
 };
 
 const kanazawa: Place = {
@@ -113,22 +112,6 @@ export const defaultFixtures: Fixtures = {
 			bookingIds: ["B-0412"],
 			addedByMatching: true,
 			addedMinutes: 12,
-		},
-	],
-	messages: [
-		{
-			id: "M-02",
-			threadId: "S-01",
-			sentAt: "2026-12-12T04:52:30Z", // 13:52:30 JST
-			from: "assistant",
-			text: "Thanks! When does it need to reach Niigata?",
-		},
-		{
-			id: "M-01",
-			threadId: "S-01",
-			sentAt: "2026-12-12T04:52:00Z", // 13:52 JST
-			from: "shipper",
-			text: "40 boxes of peaches, ready 2pm, Toyama to Niigata",
 		},
 	],
 };

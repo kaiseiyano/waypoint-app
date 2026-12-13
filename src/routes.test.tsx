@@ -61,9 +61,7 @@ function renderAt(
 describe("routes", () => {
 	it("/shipper shows its label, the session and no nav", async () => {
 		renderAt("/shipper");
-		const log = await screen.findByRole("log");
-		expect(log).toHaveTextContent("40 boxes of peaches");
-		expect(log).toHaveTextContent("When does it need to reach Niigata?");
+		expect(await screen.findByText("Booking form")).toBeTruthy();
 		expect(screen.getByText("Shipper")).toBeTruthy();
 		expect(
 			screen.getByRole("button", {
@@ -142,7 +140,7 @@ describe("routes", () => {
 				.getByRole("link", { name: "Go to your page" })
 				.getAttribute("href"),
 		).toBe("/driver");
-		expect(screen.queryByRole("log")).toBeNull();
+		expect(screen.queryByText("Booking form")).toBeNull();
 	});
 
 	it("/dispatch is a page not found", async () => {
@@ -166,7 +164,7 @@ describe("redirects", () => {
 
 	it("/ goes to the shipper page for a shipper", async () => {
 		renderAt("/", { session: demoShipperSession });
-		expect(await screen.findByRole("log")).toBeTruthy();
+		expect(await screen.findByText("Booking form")).toBeTruthy();
 	});
 
 	it("/ goes to the driver page for a driver", async () => {
@@ -187,7 +185,7 @@ describe("redirects", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Continue with Google" }),
 		);
-		expect(await screen.findByRole("log")).toBeTruthy();
+		expect(await screen.findByText("Booking form")).toBeTruthy();
 		expect(screen.queryByText("This page is for drivers.")).toBeNull();
 	});
 
@@ -201,7 +199,7 @@ describe("redirects", () => {
 		}) as HTMLButtonElement;
 		await waitFor(() => expect(next.disabled).toBe(false));
 		fireEvent.click(next);
-		expect(await screen.findByRole("log")).toBeTruthy();
+		expect(await screen.findByText("Booking form")).toBeTruthy();
 	});
 });
 
@@ -243,7 +241,7 @@ describe("sign-in routes", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Continue with Google" }),
 		);
-		expect(await screen.findByRole("log")).toBeTruthy();
+		expect(await screen.findByText("Booking form")).toBeTruthy();
 	});
 
 	it("/login redirects a signed-in user", async () => {
@@ -306,7 +304,7 @@ describe("sign-in routes", () => {
 
 	it("/welcome redirects a user who already has a role", async () => {
 		renderAt("/welcome");
-		expect(await screen.findByRole("log")).toBeTruthy();
+		expect(await screen.findByText("Booking form")).toBeTruthy();
 	});
 
 	it("/welcome signed out goes to sign-in", async () => {
@@ -549,8 +547,8 @@ describe("auth failure", () => {
 
 describe("reactivity diagnostics", () => {
 	const cases: [string, () => Promise<unknown>, (Session | null)?][] = [
-		["/", () => screen.findByRole("log")],
-		["/shipper", () => screen.findByRole("log")],
+		["/", () => screen.findByText("Booking form")],
+		["/shipper", () => screen.findByText("Booking form")],
 		["/driver", () => screen.findByText("T-112"), demoDriverSession],
 		["/login", () => screen.findByText("Sign in to Waypoint"), null],
 		[

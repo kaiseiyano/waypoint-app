@@ -9,7 +9,7 @@ import { AuthError } from "./errors";
 import { safeNextPath } from "./next";
 import type { AuthClient } from "./types";
 
-/** Demo shipper. The id matches the simulated fixtures (the chat thread). */
+/** Demo shipper. The id matches the shipper in the simulated fixtures. */
 export const demoShipperSession: Session = {
 	userId: "U-demo-shipper",
 	displayName: "Demo shipper",

@@ -15,10 +15,6 @@ describe("mock api", () => {
 		expect((await api().listStops("T-112")).map((s) => s.sequence)).toEqual([
 			1, 2, 3, 4, 5,
 		]);
-		expect((await api().listMessages("S-01")).map((m) => m.id)).toEqual([
-			"M-01",
-			"M-02",
-		]);
 	});
 
 	it("rejects unknown ids with NotFoundError", async () => {

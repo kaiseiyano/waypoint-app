@@ -14,8 +14,6 @@ export type StopId = string;
 export type DriverId = string;
 export type ShipperId = string;
 export type UserId = string;
-export type ThreadId = string;
-export type MessageId = string;
 
 /** ISO 8601 in UTC, e.g. "2026-12-12T15:30:00Z". */
 export type IsoDateTime = string;
@@ -136,13 +134,4 @@ export interface Stop {
 	/** True if this stop exists only because of an approved match. */
 	addedByMatching: boolean;
 	addedMinutes?: number;
-}
-
-// Later this will become a discriminated union to carry the booking read-back card.
-export interface ChatMessage {
-	id: MessageId;
-	threadId: ThreadId;
-	sentAt: IsoDateTime;
-	from: "shipper" | "assistant" | "system";
-	text: string;
 }
