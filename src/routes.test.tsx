@@ -58,9 +58,9 @@ describe("routes", () => {
 		expect(log).toHaveTextContent("When does it need to reach Niigata?");
 		expect(screen.getByText("Shipper")).toBeTruthy();
 		expect(
-			screen.getByText(
-				`${demoShipperSession.displayName} (${demoShipperSession.org})`,
-			),
+			screen.getByRole("button", {
+				name: `Account menu, ${demoShipperSession.displayName}`,
+			}),
 		).toBeTruthy();
 		expect(screen.queryByRole("navigation")).toBeNull();
 	});
@@ -79,9 +79,9 @@ describe("routes", () => {
 		]);
 		expect(screen.getByText("Driver")).toBeTruthy();
 		expect(
-			screen.getByText(
-				`${demoDriverSession.displayName} (${demoDriverSession.org})`,
-			),
+			screen.getByRole("button", {
+				name: `Account menu, ${demoDriverSession.displayName}`,
+			}),
 		).toBeTruthy();
 		expect(screen.queryByRole("navigation")).toBeNull();
 	});
@@ -359,6 +359,26 @@ describe("reactivity diagnostics", () => {
 		);
 		// FALLBACK_FLASH is info-level UX feedback, not a reactivity rule: with
 		// zero-latency mocks every deliberate <Loading> fallback vanishes at once.
+		expectNoDiagnostics(artifact, { allow: ["FALLBACK_FLASH"] });
+	});
+
+	it("the header's account menu emits none, open or after sign-out", async () => {
+		const { artifact } = await captureArtifact(
+			async () => {
+				renderAt("/driver", { session: demoDriverSession });
+				const trigger = await screen.findByRole("button", {
+					name: /^Account menu/,
+				});
+				fireEvent.keyDown(trigger, { key: "ArrowDown" });
+				const item = await screen.findByRole("menuitem", {
+					name: "Sign out",
+					hidden: true,
+				});
+				fireEvent.click(item);
+				expect(await screen.findByText("Sign in to Waypoint")).toBeTruthy();
+			},
+			{ scenario: "account menu" },
+		);
 		expectNoDiagnostics(artifact, { allow: ["FALLBACK_FLASH"] });
 	});
 });

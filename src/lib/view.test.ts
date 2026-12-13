@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { TripStatus } from "./domain";
 import {
+	initials,
+	roleTitle,
 	loadRatio,
 	routeLabel,
 	tripStatusBadgeVariant,
@@ -44,4 +46,30 @@ describe("view", () => {
 			"approved",
 		]);
 	});
+});
+
+describe("initials", () => {
+	it("takes two letters from two words", () => {
+		expect(initials("Rui Nabeshima")).toBe("RN");
+		expect(initials("rui nabeshima")).toBe("RN");
+	});
+	it("takes one letter from one word", () => {
+		expect(initials("Rui")).toBe("R");
+	});
+	it("ignores extra spaces and words beyond the second", () => {
+		expect(initials("  Rui   Nabeshima  ")).toBe("RN");
+		expect(initials("Mary Jane Watson")).toBe("MJ");
+	});
+	it("handles Japanese names", () => {
+		expect(initials("鍋島 瑠偉")).toBe("鍋瑠");
+	});
+	it("gives ? for empty or blank", () => {
+		expect(initials("")).toBe("?");
+		expect(initials("   ")).toBe("?");
+	});
+});
+
+it("roleTitle capitalises the role name", () => {
+	expect(roleTitle("shipper")).toBe("Shipper");
+	expect(roleTitle("driver")).toBe("Driver");
 });

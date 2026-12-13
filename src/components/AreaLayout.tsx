@@ -4,7 +4,7 @@ import { RequireRole } from "@/components/RequireRole";
 import { LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { useSession } from "@/lib/auth";
+import { UserMenu } from "@/components/UserMenu";
 import { APP_NAME } from "@/lib/constants";
 import type { Role } from "@/lib/domain";
 import { cn } from "@/lib/utils";
@@ -13,15 +13,6 @@ import { paths } from "@/router";
 export interface NavItem {
 	label: string;
 	href: string;
-}
-
-function SessionLabel() {
-	const session = useSession();
-	return (
-		<span class="text-muted-foreground">
-			{session()?.displayName} ({session()?.org})
-		</span>
-	);
 }
 
 /** The shared site layout: a full-width header, then the page for one role. */
@@ -58,10 +49,10 @@ export function AreaLayout(props: {
 						</nav>
 					)}
 				</Show>
-				<div class="ml-auto flex items-center gap-3">
+				<div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
 					<Badge variant="secondary">Simulated data</Badge>
 					<Loading fallback={<span class="text-muted-foreground">…</span>}>
-						<SessionLabel />
+						<UserMenu />
 					</Loading>
 				</div>
 			</header>
