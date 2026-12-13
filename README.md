@@ -46,17 +46,20 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL                     | `paths` call                      | Shows today                                                                 |
-| ----------------------- | --------------------------------- | --------------------------------------------------------------------------- |
-| `/`                     | `paths()`                         | Demo launcher with three cards. Becomes the sign-in page later.             |
-| `/dispatch`             | `paths.dispatch()`                | Trips table (mock data). Placeholders for summary figures, map, proposals.  |
-| `/dispatch/bookings`    | `paths.dispatch.bookings()`       | "Not designed yet" page                                                     |
-| `/dispatch/trips`       | `paths.dispatch.trips()`          | "Not designed yet" page                                                     |
-| `/dispatch/feeder-runs` | `paths.dispatch["feeder-runs"]()` | "Not designed yet" page                                                     |
-| `/dispatch/billing`     | `paths.dispatch.billing()`        | "Not designed yet" page                                                     |
-| `/shipper`              | `paths.shipper()`                 | The shipper's chat log (mock messages). Placeholder for the composer.       |
-| `/driver`               | `paths.driver()`                  | The driver's current trip and stop list. Placeholders for updates, actions. |
-| anything else           | (catch-all `[...404].tsx`)        | "Page Not Found"                                                            |
+| URL                     | `paths` call                      | Shows today                                                                  |
+| ----------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
+| `/`                     | `paths()`                         | Demo launcher with three cards. Becomes the sign-in page later.              |
+| `/dispatch`             | `paths.dispatch()`                | Trips table (mock data). Placeholders for summary figures, map, proposals.   |
+| `/dispatch/bookings`    | `paths.dispatch.bookings()`       | "Not designed yet" page                                                      |
+| `/dispatch/trips`       | `paths.dispatch.trips()`          | "Not designed yet" page                                                      |
+| `/dispatch/feeder-runs` | `paths.dispatch["feeder-runs"]()` | "Not designed yet" page                                                      |
+| `/dispatch/billing`     | `paths.dispatch.billing()`        | "Not designed yet" page                                                      |
+| `/shipper`              | `paths.shipper()`                 | The shipper's chat log (mock messages). Placeholder for the composer.        |
+| `/driver`               | `paths.driver()`                  | The driver's current trip and stop list. Placeholders for updates, actions.  |
+| `/login`                | `paths.login()`                   | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
+| `/auth/callback`        | `paths.auth.callback()`           | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
+| `/welcome`              | `paths.welcome()`                 | One-time shipper/driver choice for a user with no role yet.                  |
+| anything else           | (catch-all `[...404].tsx`)        | "Page Not Found"                                                             |
 
 Each area (`/dispatch`, `/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session, the user sees "You don't have access to this view". The dispatcher nav lives in `src/lib/nav.ts`.
 
