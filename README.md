@@ -87,6 +87,7 @@ bun run db:types
 ## Project layout
 
 ```text
+docs/                Backend flow notes (waypoint-backend-flow.md)
 supabase/            Supabase config and SQL migrations
 src/
   App.tsx            App shell: providers, router, top-level <Errored>/<Loading>, toaster
@@ -126,7 +127,7 @@ Views never talk to a backend or auth provider directly. Two interfaces sit in b
 
 To add a backend:
 
-1. Write a new implementation of `WaypointApi`, for example `src/lib/api/supabase.ts`.
+1. Write a new implementation of `WaypointApi`, for example a REST client in `src/lib/api/rest.ts`. How the backend is meant to work, and which endpoint each call maps to, is in [`docs/waypoint-backend-flow.md`](docs/waypoint-backend-flow.md).
 2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
 3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
 
