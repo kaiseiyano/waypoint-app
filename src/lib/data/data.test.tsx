@@ -1,63 +1,80 @@
 import { render, screen } from "@solidjs/testing-library";
-import { createRoot, createSignal, flush, Loading, For } from "solid-js";
+import { createRoot, createSignal, flush, For, Loading, Show } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { ApiError, ApiProvider, useApi, type WaypointApi } from "@/lib/api";
+import {
+	conventionalSchedule,
+	demoDriver,
+	hakusanWarehouse,
+	peachesBooking,
+	waypointSchedule,
+} from "@/lib/api/fixtures";
 import type {
 	Booking,
 	BookingInput,
-	Place,
-	Trip,
-	TripUpdate,
+	DriverSchedule,
+	Warehouse,
+	WarehouseInput,
 } from "@/lib/domain";
 import {
+	useBooking,
 	useBookings,
 	useCreateBooking,
-	usePlaces,
-	useCurrentTrip,
-	useStartTrip,
-	useStops,
-	useTripUpdates,
-	useTrips,
+	useDriver,
+	useSaveDriver,
+	useSaveWarehouse,
+	useSchedule,
+	useWarehouses,
 } from "./index";
 
-const fakeTrip = (id: string) =>
-	({ id, driverId: "D-X" }) as unknown as Awaited<
-		ReturnType<WaypointApi["getTrip"]>
-	>;
-
-const fakeApi: WaypointApi = {
-	listTrips: async () => [fakeTrip("T-FAKE-1"), fakeTrip("T-FAKE-2")],
-	getTrip: async (id) => fakeTrip(id),
-	getCurrentTrip: async () => null,
-	listStops: async () => [],
-	listPlaces: async () => [],
-	listBookings: async () => [],
-	createBooking: async () => {
-		throw new Error("not faked");
-	},
-	startTrip: async () => {
-		throw new Error("not faked");
-	},
-	listTripUpdates: async () => [],
+const notFaked = async (): Promise<never> => {
+	throw new Error("not faked");
 };
 
-function TripIds() {
-	const trips = useTrips();
-	return <For each={trips()}>{(t) => <p>{t.id}</p>}</For>;
+const fakeApi: WaypointApi = {
+	listBookings: async () => [
+		{ id: "B-FAKE-2", cargo: "Pears", status: "scheduled" },
+		{ id: "B-FAKE-1", cargo: "Apples", status: "unassigned" },
+	],
+	getBooking: notFaked,
+	createBooking: notFaked,
+	listWarehouses: async () => [],
+	putWarehouse: notFaked,
+	getDriver: async () => null,
+	updateDriver: notFaked,
+	getSchedule: notFaked,
+};
+
+function mount(
+	api: WaypointApi,
+	view: () => any,
+	fallback = () => <p>loading</p>,
+) {
+	return render(() => (
+		<ApiProvider api={api}>
+			<Loading fallback={fallback()}>{view()}</Loading>
+		</ApiProvider>
+	));
 }
+
+/** A promise that settles when `signal` aborts, as a held long-poll does. */
+const heldUntilAborted = (signal?: AbortSignal) =>
+	new Promise<never>((_, reject) => {
+		signal?.addEventListener("abort", () => reject(signal.reason), {
+			once: true,
+		});
+	});
 
 describe("api seam", () => {
 	it("delivers the provided api's data to the DOM", async () => {
-		render(() => (
-			<ApiProvider api={fakeApi}>
-				<Loading fallback={<p>loading</p>}>
-					<TripIds />
-				</Loading>
-			</ApiProvider>
-		));
+		function Ids() {
+			const bookings = useBookings();
+			return <For each={bookings()}>{(b) => <p>{b.id}</p>}</For>;
+		}
+		mount(fakeApi, () => <Ids />);
 		flush();
-		expect(await screen.findByText("T-FAKE-1")).toBeTruthy();
-		expect(await screen.findByText("T-FAKE-2")).toBeTruthy();
+		expect(await screen.findByText("B-FAKE-2")).toBeTruthy();
+		expect(await screen.findByText("B-FAKE-1")).toBeTruthy();
 	});
 
 	it("throws outside a provider", () => {
@@ -65,98 +82,54 @@ describe("api seam", () => {
 	});
 });
 
-describe("hooks follow their accessor", () => {
-	it("useStops refetches when the trip id signal changes", async () => {
-		const calls: string[] = [];
-		const api: WaypointApi = {
-			...fakeApi,
-			listStops: async (tripId) => {
-				calls.push(tripId);
-				return [{ id: `stop-of-${tripId}` }] as unknown as Awaited<
-					ReturnType<WaypointApi["listStops"]>
-				>;
-			},
-		};
-		const [tripId, setTripId] = createSignal("T-A");
-		function StopIds() {
-			const stops = useStops(() => tripId());
-			return <For each={stops()}>{(s) => <p>{s.id}</p>}</For>;
-		}
-		render(() => (
-			<ApiProvider api={api}>
-				<Loading fallback={<p>loading</p>}>
-					<StopIds />
-				</Loading>
-			</ApiProvider>
-		));
-		flush();
-		expect(await screen.findByText("stop-of-T-A")).toBeTruthy();
-		setTripId("T-B");
-		flush();
-		expect(await screen.findByText("stop-of-T-B")).toBeTruthy();
-		expect(screen.queryByText("stop-of-T-A")).toBeNull();
-		expect(calls).toEqual(["T-A", "T-B"]);
-	});
-});
-
-const fakeBooking = (id: string) => ({ id }) as unknown as Booking;
-const fakeInput = { cargo: "Peaches" } as unknown as BookingInput;
-
 describe("booking hooks", () => {
-	it("usePlaces renders places", async () => {
-		const api: WaypointApi = {
-			...fakeApi,
-			listPlaces: async () =>
-				[{ id: "P-A", name: "Place A" }] as unknown as Place[],
-		};
-		function Names() {
-			const places = usePlaces();
-			return <For each={places()}>{(p) => <p>{p.name}</p>}</For>;
-		}
-		render(() => (
-			<ApiProvider api={api}>
-				<Loading fallback={<p>loading</p>}>
-					<Names />
-				</Loading>
-			</ApiProvider>
-		));
-		flush();
-		expect(await screen.findByText("Place A")).toBeTruthy();
-	});
-
-	it("useBookings refetches when the shipper id signal changes", async () => {
+	it("useBooking fetches again when the id signal changes", async () => {
 		const calls: string[] = [];
 		const api: WaypointApi = {
 			...fakeApi,
-			listBookings: async (id) => {
+			getBooking: async (id) => {
 				calls.push(id);
-				return [fakeBooking(`booking-of-${id}`)];
+				return { ...peachesBooking, id } as Booking;
 			},
 		};
-		const [shipperId, setShipperId] = createSignal("S-A");
-		function Ids() {
-			const bookings = useBookings(() => shipperId());
-			return <For each={bookings()}>{(b) => <p>{b.id}</p>}</For>;
+		const [id, setId] = createSignal("B-A");
+		function Id() {
+			const booking = useBooking(() => id());
+			return <p>booking:{booking().id}</p>;
 		}
-		render(() => (
-			<ApiProvider api={api}>
-				<Loading fallback={<p>loading</p>}>
-					<Ids />
-				</Loading>
-			</ApiProvider>
-		));
+		mount(api, () => <Id />);
 		flush();
-		expect(await screen.findByText("booking-of-S-A")).toBeTruthy();
-		setShipperId("S-B");
+		expect(await screen.findByText("booking:B-A")).toBeTruthy();
+		setId("B-B");
 		flush();
-		expect(await screen.findByText("booking-of-S-B")).toBeTruthy();
-		expect(calls).toEqual(["S-A", "S-B"]);
+		expect(await screen.findByText("booking:B-B")).toBeTruthy();
+		expect(calls).toEqual(["B-A", "B-B"]);
 	});
 
-	function setupCreate(api: WaypointApi) {
-		let create!: ReturnType<typeof useCreateBooking>;
+	it("useBooking stops polling a booking once it is planned", async () => {
+		let calls = 0;
+		const api: WaypointApi = {
+			...fakeApi,
+			getBooking: async () => {
+				calls++;
+				return peachesBooking as Booking;
+			},
+		};
+		function Status() {
+			const booking = useBooking(() => "B-0467");
+			return <p>status:{booking().status}</p>;
+		}
+		mount(api, () => <Status />);
+		flush();
+		expect(await screen.findByText("status:scheduled")).toBeTruthy();
+		await new Promise((r) => setTimeout(r, 30));
+		expect(calls).toBe(1);
+	});
+
+	function grab<T>(api: WaypointApi, hook: () => T): T {
+		let value!: T;
 		function Grab() {
-			create = useCreateBooking();
+			value = hook();
 			return null;
 		}
 		render(() => (
@@ -165,125 +138,202 @@ describe("booking hooks", () => {
 			</ApiProvider>
 		));
 		flush();
-		return create;
+		return value;
 	}
 
-	it("useCreateBooking passes its arguments and resolves to the booking", async () => {
+	const input = { cargo: "Peaches" } as unknown as BookingInput;
+
+	it("useCreateBooking passes the input and resolves to the summary", async () => {
 		const seen: unknown[] = [];
-		const create = setupCreate({
-			...fakeApi,
-			createBooking: async (shipperId, input) => {
-				seen.push(shipperId, input);
-				return fakeBooking("B-NEW");
+		const create = grab(
+			{
+				...fakeApi,
+				createBooking: async (i) => {
+					seen.push(i);
+					return { id: "B-NEW", cargo: "Peaches", status: "pending" };
+				},
 			},
+			useCreateBooking,
+		);
+		expect(await create(input)).toEqual({
+			id: "B-NEW",
+			cargo: "Peaches",
+			status: "pending",
 		});
-		const booking = await create("S-01", fakeInput);
-		expect(booking.id).toBe("B-NEW");
-		expect(seen).toEqual(["S-01", fakeInput]);
+		expect(seen).toEqual([input]);
 	});
 
 	it("useCreateBooking rejects with the api's error unchanged", async () => {
-		const error = new ApiError("invalid_booking", "Say what you're sending.");
-		const create = setupCreate({
-			...fakeApi,
-			createBooking: async () => {
-				throw error;
+		const error = new ApiError(
+			"invalid_input",
+			"Pallets must be a number above 0.",
+			{
+				status: 422,
+				field: "/pallets",
 			},
-		});
-		await expect(create("S-01", fakeInput)).rejects.toBe(error);
+		);
+		const create = grab(
+			{
+				...fakeApi,
+				createBooking: async () => {
+					throw error;
+				},
+			},
+			useCreateBooking,
+		);
+		await expect(create(input)).rejects.toBe(error);
 	});
 });
 
-describe("trip hooks", () => {
-	it("useTripUpdates refetches when the trip id signal changes", async () => {
-		const calls: string[] = [];
+describe("warehouse and driver hooks", () => {
+	it("useSaveWarehouse saves, then refreshes the list without the fallback", async () => {
+		let list: Warehouse[] = [];
+		const puts: [string, WarehouseInput][] = [];
 		const api: WaypointApi = {
 			...fakeApi,
-			listTripUpdates: async (id) => {
-				calls.push(id);
-				return [{ id: `update-of-${id}` }] as unknown as TripUpdate[];
+			listWarehouses: async () => list,
+			putWarehouse: async (id, input) => {
+				puts.push([id, input]);
+				list = [{ ...input, warehouseId: id }];
+				return "created";
 			},
 		};
-		const [tripId, setTripId] = createSignal("T-A");
-		function Ids() {
-			const updates = useTripUpdates(() => tripId());
-			return <For each={updates()}>{(u) => <p>{u.id}</p>}</For>;
-		}
-		render(() => (
-			<ApiProvider api={api}>
-				<Loading fallback={<p>loading</p>}>
-					<Ids />
-				</Loading>
-			</ApiProvider>
-		));
-		flush();
-		expect(await screen.findByText("update-of-T-A")).toBeTruthy();
-		setTripId("T-B");
-		flush();
-		expect(await screen.findByText("update-of-T-B")).toBeTruthy();
-		expect(calls).toEqual(["T-A", "T-B"]);
-	});
-
-	it("useStartTrip starts the trip and refreshes the current trip without the fallback", async () => {
-		let status = "proposed";
-		const started: string[] = [];
-		const api: WaypointApi = {
-			...fakeApi,
-			getCurrentTrip: async () => ({ id: "T-X", status }) as unknown as Trip,
-			startTrip: async (id) => {
-				started.push(id);
-				status = "en_route";
-				return { id, status } as unknown as Trip;
-			},
-		};
-		let start!: ReturnType<typeof useStartTrip>;
-		let fallbackShown = 0;
-		function Fallback() {
-			fallbackShown++;
-			return <p>loading</p>;
-		}
+		let save!: ReturnType<typeof useSaveWarehouse>;
+		let fallbacks = 0;
 		function View() {
-			const current = useCurrentTrip(() => "D-01");
-			start = useStartTrip(current);
-			return <p>status:{current()?.status}</p>;
+			const warehouses = useWarehouses();
+			save = useSaveWarehouse(warehouses);
+			return (
+				<p>
+					warehouses:
+					{warehouses()
+						.map((w) => w.warehouseId)
+						.join(",")}
+				</p>
+			);
 		}
-		render(() => (
-			<ApiProvider api={api}>
-				<Loading fallback={<Fallback />}>
-					<View />
-				</Loading>
-			</ApiProvider>
-		));
+		mount(
+			api,
+			() => <View />,
+			() => {
+				fallbacks++;
+				return <p>loading</p>;
+			},
+		);
 		flush();
-		expect(await screen.findByText("status:proposed")).toBeTruthy();
-		const shownBefore = fallbackShown;
-		const trip = await start("T-X");
-		expect(trip.status).toBe("en_route");
-		expect(started).toEqual(["T-X"]);
-		expect(await screen.findByText("status:en_route")).toBeTruthy();
-		expect(fallbackShown).toBe(shownBefore);
-		expect(screen.queryByText("loading")).toBeNull();
+		expect(await screen.findByText("warehouses:")).toBeTruthy();
+		const before = fallbacks;
+		const { warehouseId, ...input } = hakusanWarehouse;
+		expect(await save(warehouseId, input)).toBe("created");
+		expect(puts).toEqual([["WH-hakusan", input]]);
+		expect(await screen.findByText("warehouses:WH-hakusan")).toBeTruthy();
+		expect(fallbacks).toBe(before);
 	});
 
-	it("useStartTrip rejects with the api's error unchanged", async () => {
-		const error = new ApiError("trip_already_started", "Already started.");
+	it("useSaveDriver saves, then refreshes a driver who wasn't registered", async () => {
+		let driver: typeof demoDriver | null = null;
 		const api: WaypointApi = {
 			...fakeApi,
-			startTrip: async () => {
-				throw error;
+			getDriver: async () => driver,
+			updateDriver: async (d) => {
+				driver = d as typeof demoDriver;
+				return "created";
 			},
 		};
-		let start!: ReturnType<typeof useStartTrip>;
+		let save!: ReturnType<typeof useSaveDriver>;
+		function View() {
+			const current = useDriver();
+			save = useSaveDriver(current);
+			return (
+				<Show when={current()} fallback={<p>no driver</p>}>
+					{(d) => <p>truck:{d().truckType}</p>}
+				</Show>
+			);
+		}
+		mount(api, () => <View />);
+		flush();
+		expect(await screen.findByText("no driver")).toBeTruthy();
+		expect(await save(demoDriver)).toBe("created");
+		expect(await screen.findByText("truck:dry")).toBeTruthy();
+	});
+
+	it("save actions reject with the api's error unchanged", async () => {
+		const error = new ApiError("forbidden", "Driver account required.", {
+			status: 403,
+		});
+		let save!: ReturnType<typeof useSaveDriver>;
 		function Grab() {
-			start = useStartTrip(useCurrentTrip(() => "D-01"));
+			save = useSaveDriver(useDriver());
 			return null;
 		}
 		render(() => (
-			<ApiProvider api={api}>
+			<ApiProvider
+				api={{
+					...fakeApi,
+					updateDriver: async () => {
+						throw error;
+					},
+				}}
+			>
 				<Grab />
 			</ApiProvider>
 		));
 		flush();
-		await expect(start("T-X")).rejects.toBe(error);
+		await expect(save(demoDriver)).rejects.toBe(error);
+	});
+});
+
+describe("useSchedule", () => {
+	it("shows each new revision and aborts the held request on unmount", async () => {
+		const afters: (number | undefined)[] = [];
+		let held: AbortSignal | undefined;
+		const answers: DriverSchedule[] = [conventionalSchedule, waypointSchedule];
+		const api: WaypointApi = {
+			...fakeApi,
+			getSchedule: async (opts) => {
+				afters.push(opts?.after);
+				const next = answers.shift();
+				if (next) return next;
+				held = opts?.signal;
+				return heldUntilAborted(opts?.signal);
+			},
+		};
+		function Revision() {
+			const schedule = useSchedule();
+			return <p>revision:{schedule().revision}</p>;
+		}
+		const { unmount } = mount(api, () => <Revision />);
+		flush();
+		expect(await screen.findByText("revision:7")).toBeTruthy();
+		expect(afters).toEqual([undefined, 3, 7]);
+		expect(held?.aborted).toBe(false);
+		unmount();
+		expect(held?.aborted).toBe(true);
+	});
+
+	it("asks again with the same revision after a 204", async () => {
+		const afters: (number | undefined)[] = [];
+		const answers: (DriverSchedule | null)[] = [
+			conventionalSchedule,
+			null,
+			null,
+			waypointSchedule,
+		];
+		const api: WaypointApi = {
+			...fakeApi,
+			getSchedule: async (opts) => {
+				afters.push(opts?.after);
+				if (answers.length) return answers.shift()!;
+				return heldUntilAborted(opts?.signal);
+			},
+		};
+		function Revision() {
+			const schedule = useSchedule();
+			return <p>revision:{schedule().revision}</p>;
+		}
+		mount(api, () => <Revision />);
+		flush();
+		expect(await screen.findByText("revision:7")).toBeTruthy();
+		expect(afters).toEqual([undefined, 3, 3, 3, 7]);
 	});
 });

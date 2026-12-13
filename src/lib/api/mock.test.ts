@@ -1,222 +1,335 @@
 import { describe, expect, it } from "vitest";
-import type { BookingInput } from "@/lib/domain";
-import { ApiError, isApiError, NotFoundError } from "./errors";
-import { defaultFixtures } from "./fixtures";
-import { createMockApi } from "./mock";
-import { distanceKm, estimatePriceYen } from "./pricing";
+import type { BookingInput, Driver, WarehouseInput } from "@/lib/domain";
+import { ApiError, NotFoundError } from "./errors";
+import {
+	defaultFixtures,
+	demoDriver,
+	hakusanWarehouse,
+	peachesBooking,
+	waypointSchedule,
+	type Fixtures,
+} from "./fixtures";
+import { createMockApi, MOCK_UNASSIGNED_REASON, type MockCaller } from "./mock";
 
-const api = () => createMockApi(defaultFixtures, { latencyMs: 0 });
+const S01: MockCaller = { role: "shipper", shipperId: "S-01" };
+const S02: MockCaller = { role: "shipper", shipperId: "S-02" };
+const D01: MockCaller = { role: "driver", driverId: "D-01" };
+const D03: MockCaller = { role: "driver", driverId: "D-03" };
 
-describe("mock api", () => {
-	it("sorts every list despite scrambled fixtures", async () => {
-		expect(defaultFixtures.trips[0]?.id).toBe("T-112");
-		expect((await api().listTrips()).map((t) => t.id)).toEqual([
-			"T-107",
-			"T-112",
-		]);
-		expect((await api().listStops("T-112")).map((s) => s.sequence)).toEqual([
-			1, 2, 3, 4, 5,
-		]);
+/** 12:00 JST on the fixtures' day, before every shift starts. */
+const NOON = new Date("2026-12-12T03:00:00Z");
+
+function mock(
+	caller: MockCaller | null,
+	opts: { now?: () => Date; fixtures?: Fixtures; longPollMs?: number } = {},
+) {
+	return createMockApi(opts.fixtures ?? defaultFixtures, {
+		caller: () => caller,
+		latencyMs: 0,
+		planningMs: 1000,
+		longPollMs: opts.longPollMs ?? 10,
+		now: opts.now ?? (() => NOON),
+	});
+}
+
+async function rejection(p: Promise<unknown>): Promise<ApiError> {
+	const err = await p.then(
+		() => null,
+		(e: unknown) => e,
+	);
+	expect(err).toBeInstanceOf(ApiError);
+	return err as ApiError;
+}
+
+const input = (over: Partial<BookingInput> = {}): BookingInput => ({
+	cargo: "  Pears ",
+	pallets: 2,
+	dimensionsCm: { length: 110, width: 110, height: 120 },
+	pickup: { warehouseId: "WH-hakusan" },
+	dropoff: { name: "Niigata market", lngLat: [139.036, 37.916] },
+	readyAt: "2026-12-12T05:00:00Z",
+	deliverBy: "2026-12-12T12:00:00Z",
+	chilled: false,
+	...over,
+});
+
+describe("mock api access", () => {
+	it("answers 401 without a caller", async () => {
+		const api = mock(null);
+		for (const call of [
+			api.listBookings(),
+			api.listWarehouses(),
+			api.getDriver(),
+			api.getSchedule(),
+		]) {
+			const err = await rejection(call);
+			expect(err.status).toBe(401);
+			expect(err.code).toBe("unauthorized");
+		}
 	});
 
-	it("rejects unknown ids with NotFoundError", async () => {
-		await expect(api().getTrip("T-999")).rejects.toBeInstanceOf(NotFoundError);
-		await expect(api().listStops("T-999")).rejects.toThrow(
-			"Trip T-999 not found",
-		);
-	});
-
-	it("finds the current trip by driver", async () => {
-		expect((await api().getCurrentTrip("D-01"))?.id).toBe("T-112");
-		expect(await api().getCurrentTrip("D-99")).toBeNull();
-	});
-
-	it("returns copies", async () => {
-		const a = api();
-		const trips = await a.listTrips();
-		trips[0]!.status = "unmatched";
-		trips[0]!.origin.name = "changed";
-		const again = await a.listTrips();
-		expect(again[0]!.status).toBe("approved");
-		expect(again[0]!.origin.name).toBe("Kanazawa depot");
+	it("answers 403 to the wrong role", async () => {
+		const asDriver = await rejection(mock(D01).listBookings());
+		expect(asDriver).toMatchObject({ status: 403, code: "forbidden" });
+		expect(asDriver.message).toBe("Shipper account required.");
+		const asShipper = await rejection(mock(S01).getSchedule());
+		expect(asShipper).toMatchObject({ status: 403, code: "forbidden" });
+		expect(asShipper.message).toBe("Driver account required.");
 	});
 });
 
 describe("mock api bookings", () => {
-	const now = new Date("2026-12-12T03:00:00Z"); // 12:00 JST
-	const mk = () =>
-		createMockApi(defaultFixtures, { latencyMs: 0, now: () => now });
-	const input = (over: Partial<BookingInput> = {}): BookingInput => ({
-		cargo: "  Pears, 10 boxes ",
-		pallets: 2,
-		pickupId: "P-toyama",
-		dropoffId: "P-joetsu",
-		readyAt: "2026-12-12T05:00:00Z",
-		deliverBy: "2026-12-12T09:00:00Z",
-		chilled: true,
-		priority: false,
-		...over,
-	});
-
-	it("sorts places by name, then id", async () => {
-		const names = (await mk().listPlaces()).map((p) => p.name);
-		expect(names).toEqual([...names].sort());
-		expect(names).toHaveLength(8);
-	});
-
-	it("lists only that shipper's bookings, sorted by readyAt then id", async () => {
-		const s1 = await mk().listBookings("S-01");
-		expect(s1.map((b) => b.id)).toEqual(["B-0431", "B-0467", "B-0455"]);
-		expect((await mk().listBookings("S-02")).map((b) => b.id)).toEqual([
-			"B-0412",
+	it("lists only the caller's bookings as summaries, newest first", async () => {
+		expect(await mock(S01).listBookings()).toEqual([
+			{ id: "B-0467", cargo: "Peaches", status: "scheduled" },
+			{ id: "B-0317", cargo: "Apples", status: "unassigned" },
 		]);
-		expect(await mk().listBookings("S-99")).toEqual([]);
+		expect((await mock(S02).listBookings()).map((b) => b.id)).toEqual([
+			"B-0412",
+			"B-0401",
+		]);
 	});
 
-	it("creates an open booking that then shows in the list", async () => {
-		const a = mk();
-		const b = await a.createBooking("S-01", input());
-		const pickup = defaultFixtures.places.find((p) => p.id === "P-toyama")!;
-		const dropoff = defaultFixtures.places.find((p) => p.id === "P-joetsu")!;
-		expect(b).toMatchObject({
+	it("returns the spec's B-0467 example, and 404 for another shipper's booking", async () => {
+		expect(await mock(S01).getBooking("B-0467")).toEqual(peachesBooking);
+		const err = await rejection(mock(S02).getBooking("B-0467"));
+		expect(err).toBeInstanceOf(NotFoundError);
+		expect(err.status).toBe(404);
+		expect(err.message).toBe("Booking B-0467 not found.");
+	});
+
+	it("creates a pending booking with the next id and a trimmed cargo", async () => {
+		const api = mock(S01);
+		expect(await api.createBooking(input())).toEqual({
 			id: "B-0468",
-			shipperId: "S-01",
-			shipperName: "Hakusan Peach Growers Cooperative",
-			cargo: "Pears, 10 boxes",
-			pallets: 2,
-			pickup,
-			dropoff,
-			chilled: true,
-			status: "open",
+			cargo: "Pears",
+			status: "pending",
 		});
-		expect(Number.isInteger(b.priceYen)).toBe(true);
-		expect(b.priceYen).toBe(
-			estimatePriceYen({
-				pallets: 2,
-				chilled: true,
-				priority: false,
-				distanceKm: distanceKm(pickup.lngLat, dropoff.lngLat),
+		expect((await api.listBookings())[0]).toEqual({
+			id: "B-0468",
+			cargo: "Pears",
+			status: "pending",
+		});
+		const booking = await api.getBooking("B-0468");
+		expect(booking.status).toBe("pending");
+		expect(booking.load.cargo).toBe("Pears");
+	});
+
+	it("plans a dry load as a direct trip once planning time has passed", async () => {
+		let now = NOON;
+		const api = mock(S01, { now: () => now });
+		const { id } = await api.createBooking(input());
+		now = new Date(NOON.getTime() + 999);
+		expect((await api.getBooking(id)).status).toBe("pending");
+		now = new Date(NOON.getTime() + 1000);
+		expect(await api.getBooking(id)).toMatchObject({
+			status: "scheduled",
+			assignment: {
+				method: "conventional",
+				pickupAt: "2026-12-12T05:00:00Z",
+				// Three hours after ready, which is before the deadline.
+				dropoffAt: "2026-12-12T08:00:00Z",
+			},
+		});
+	});
+
+	it("leaves a chilled load unassigned with a reason", async () => {
+		let now = NOON;
+		const api = mock(S01, { now: () => now });
+		const { id } = await api.createBooking(input({ chilled: true }));
+		now = new Date(NOON.getTime() + 5000);
+		expect(await api.getBooking(id)).toMatchObject({
+			status: "unassigned",
+			reason: MOCK_UNASSIGNED_REASON,
+		});
+		expect((await api.listBookings())[0].status).toBe("unassigned");
+	});
+
+	it("caps the planned delivery at the deadline", async () => {
+		let now = NOON;
+		const api = mock(S01, { now: () => now });
+		const { id } = await api.createBooking(
+			input({ deliverBy: "2026-12-12T06:30:00Z" }),
+		);
+		now = new Date(NOON.getTime() + 1000);
+		const booking = await api.getBooking(id);
+		expect(booking.status === "scheduled" && booking.assignment.dropoffAt).toBe(
+			"2026-12-12T06:30:00Z",
+		);
+	});
+
+	it("answers 422 with the field for bad input", async () => {
+		const api = mock(S01);
+		const pallets = await rejection(api.createBooking(input({ pallets: 0 })));
+		expect(pallets).toMatchObject({
+			status: 422,
+			code: "invalid_input",
+			field: "/pallets",
+		});
+		const height = await rejection(
+			api.createBooking(
+				input({ dimensionsCm: { length: 110, width: 110, height: 0 } }),
+			),
+		);
+		expect(height.field).toBe("/dimensionsCm/height");
+	});
+
+	it("answers 422 for a warehouse the shipper doesn't have", async () => {
+		const err = await rejection(
+			mock(S02).createBooking(
+				input({ dropoff: { warehouseId: "WH-hakusan" } }),
+			),
+		);
+		expect(err).toMatchObject({ status: 422, field: "/pickup/warehouseId" });
+		const drop = await rejection(
+			mock(S01).createBooking(input({ dropoff: { warehouseId: "WH-nope" } })),
+		);
+		expect(drop.field).toBe("/dropoff/warehouseId");
+	});
+
+	it("returns copies and never changes the fixtures", async () => {
+		const api = mock(S01);
+		const booking = await api.getBooking("B-0467");
+		booking.load.cargo = "changed";
+		expect((await api.getBooking("B-0467")).load.cargo).toBe("Peaches");
+		await api.createBooking(input());
+		expect(defaultFixtures.bookings).toHaveLength(4);
+	});
+});
+
+describe("mock api warehouses", () => {
+	const kanazawa: WarehouseInput = {
+		place: { name: "Kanazawa depot", lngLat: [136.656, 36.578] },
+		capacityPallets: 40,
+		vacancies: [],
+	};
+
+	it("returns the spec's WH-hakusan example for S-01 and nothing for S-02", async () => {
+		expect(await mock(S01).listWarehouses()).toEqual([hakusanWarehouse]);
+		expect(await mock(S02).listWarehouses()).toEqual([]);
+	});
+
+	it("creates, then replaces, and lists by id", async () => {
+		const api = mock(S01);
+		expect(await api.putWarehouse("WH-kanazawa", kanazawa)).toBe("created");
+		expect(await api.putWarehouse("WH-a", kanazawa)).toBe("created");
+		expect((await api.listWarehouses()).map((w) => w.warehouseId)).toEqual([
+			"WH-a",
+			"WH-hakusan",
+			"WH-kanazawa",
+		]);
+		expect(
+			await api.putWarehouse("WH-kanazawa", {
+				...kanazawa,
+				capacityPallets: 60,
+			}),
+		).toBe("replaced");
+		const saved = (await api.listWarehouses()).find(
+			(w) => w.warehouseId === "WH-kanazawa",
+		);
+		expect(saved?.capacityPallets).toBe(60);
+	});
+
+	it("keeps each shipper's warehouses apart", async () => {
+		const fixtures = structuredClone(defaultFixtures);
+		await createMockApi(fixtures, {
+			caller: () => S02,
+			latencyMs: 0,
+		}).putWarehouse("WH-hakusan", kanazawa);
+		expect(fixtures.warehouses["S-01"]).toEqual([hakusanWarehouse]);
+	});
+
+	it("answers 422 with the backend's message for bad input", async () => {
+		const err = await rejection(
+			mock(S01).putWarehouse("WH-x", {
+				...kanazawa,
+				vacancies: [
+					{
+						startsAt: "2026-12-12T04:00:00Z",
+						endsAt: "2026-12-12T05:00:00Z",
+						availablePallets: 41,
+					},
+				],
 			}),
 		);
-		expect((await a.listBookings("S-01")).map((x) => x.id)).toContain("B-0468");
-	});
-
-	it("keeps ids increasing", async () => {
-		const a = mk();
-		const ids = [];
-		for (let i = 0; i < 3; i++)
-			ids.push((await a.createBooking("S-02", input())).id);
-		expect(ids).toEqual(["B-0468", "B-0469", "B-0470"]);
-	});
-
-	it("rejects with ApiError codes", async () => {
-		const a = mk();
-		const code = async (p: Promise<unknown>) => {
-			try {
-				await p;
-			} catch (e) {
-				expect(isApiError(e)).toBe(true);
-				return (e as ApiError).code;
-			}
-			return "none";
-		};
-		expect(await code(a.createBooking("S-99", input()))).toBe(
-			"unknown_shipper",
-		);
-		expect(await code(a.createBooking("S-01", input({ cargo: " " })))).toBe(
-			"invalid_booking",
-		);
-		expect(
-			await code(a.createBooking("S-01", input({ pickupId: "P-nowhere" }))),
-		).toBe("unknown_place");
-		await expect(
-			a.createBooking("S-01", input({ pallets: 99 })),
-		).rejects.toThrow(/16 pallets/);
-		expect((await a.listBookings("S-01")).length).toBe(3);
-	});
-
-	it("returns copies and isolates instances", async () => {
-		const a = mk();
-		const created = await a.createBooking("S-01", input());
-		created.pickup.name = "changed";
-		const list = await a.listBookings("S-01");
-		list[0]!.status = "open";
-		list[0]!.pickup.name = "changed";
-		const again = await a.listBookings("S-01");
-		expect(again.find((b) => b.id === created.id)!.pickup.name).toBe(
-			"Toyama city",
-		);
-		expect(again[0]!.status).toBe("confirmed");
-		expect((await mk().listBookings("S-01")).map((b) => b.id)).not.toContain(
-			created.id,
+		expect(err).toMatchObject({ status: 422, code: "invalid_input" });
+		expect(err.message).toBe(
+			"Check warehouse capacity and free pallet counts.",
 		);
 	});
 });
 
-describe("mock api start trip and updates", () => {
-	const now = new Date("2026-12-12T06:02:00.456Z");
-	const mk = (fixtures = defaultFixtures) =>
-		createMockApi(fixtures, { latencyMs: 0, now: () => now });
+describe("mock api driver", () => {
+	const duringShift = () => new Date("2026-12-12T06:00:00Z");
 
-	it("starts a trip and later reads show it", async () => {
-		const a = mk();
-		const trip = await a.startTrip("T-112");
-		expect(trip.status).toBe("en_route");
-		expect(trip.startedAt).toBe("2026-12-12T06:02:00Z");
-		const current = await a.getCurrentTrip("D-01");
-		expect(current?.status).toBe("en_route");
-		expect(current?.startedAt).toBe("2026-12-12T06:02:00Z");
-		expect((await a.getTrip("T-112")).status).toBe("en_route");
-	});
-
-	it("rejects a second start and unknown trips", async () => {
-		const a = mk();
-		await a.startTrip("T-112");
-		const err = await a.startTrip("T-112").catch((e: unknown) => e);
-		expect(isApiError(err) && err.code).toBe("trip_already_started");
-		await expect(a.startTrip("T-999")).rejects.toBeInstanceOf(NotFoundError);
-	});
-
-	it("returns copies from startTrip", async () => {
-		const a = mk();
-		const trip = await a.startTrip("T-112");
-		trip.status = "unmatched";
-		trip.origin.name = "changed";
-		const again = await a.getTrip("T-112");
-		expect(again.status).toBe("en_route");
-		expect(again.origin.name).toBe("Kanazawa depot");
-	});
-
-	it("lists trip updates", async () => {
-		const a = mk();
-		const updates = await a.listTripUpdates("T-112");
-		expect(updates.map((u) => u.id)).toEqual(["U-112-1"]);
-		expect(updates[0]!.stops.map((s) => s.stopId)).toEqual([
-			"ST-112-2",
-			"ST-112-3",
-		]);
-		expect(await a.listTripUpdates("T-107")).toEqual([]);
-		await expect(a.listTripUpdates("T-999")).rejects.toBeInstanceOf(
-			NotFoundError,
+	it("returns the spec's driver example, with location only during a shift", async () => {
+		expect(await mock(D01, { now: duringShift }).getDriver()).toEqual(
+			demoDriver,
 		);
+		const offShift = await mock(D01).getDriver();
+		expect(offShift).not.toHaveProperty("location");
+		expect(offShift?.truckType).toBe("dry");
 	});
 
-	it("orders updates newest first, then by id", async () => {
-		const base = defaultFixtures.tripUpdates[0]!;
-		const u = (id: string, at: string) => ({ ...base, id, at });
-		const a = mk({
-			...defaultFixtures,
-			tripUpdates: [
-				u("U-3", "2026-12-12T05:00:00Z"),
-				u("U-2", "2026-12-12T05:30:00Z"),
-				u("U-1", "2026-12-12T05:30:00Z"),
-				{ ...u("U-0", "2026-12-12T06:00:00Z"), tripId: "T-107" },
-			],
+	it("returns null for a driver who hasn't registered", async () => {
+		expect(await mock(D03).getDriver()).toBeNull();
+	});
+
+	it("creates, then replaces", async () => {
+		const api = mock(D03);
+		const driver: Driver = {
+			truckType: "chilled",
+			capacityPallets: 10,
+			availability: [],
+		};
+		expect(await api.updateDriver(driver)).toBe("created");
+		expect(await api.getDriver()).toEqual(driver);
+		expect(await api.updateDriver({ ...driver, capacityPallets: 12 })).toBe(
+			"replaced",
+		);
+		expect((await api.getDriver())?.capacityPallets).toBe(12);
+	});
+
+	it("answers 422 for overlapping shifts", async () => {
+		const shift = demoDriver.availability[0];
+		const err = await rejection(
+			mock(D01).updateDriver({
+				truckType: "dry",
+				capacityPallets: 16,
+				availability: [shift, { ...shift, startsAt: "2026-12-12T06:00:00Z" }],
+			}),
+		);
+		expect(err).toMatchObject({ status: 422, code: "invalid_input" });
+		expect(err.message).toBe("Time windows must not overlap.");
+	});
+});
+
+describe("mock api schedule", () => {
+	it("returns the snapshot without `after`, or when `after` is behind", async () => {
+		const api = mock(D01);
+		expect(await api.getSchedule()).toEqual(waypointSchedule);
+		expect((await api.getSchedule({ after: 3 }))?.revision).toBe(7);
+	});
+
+	it("holds the request when nothing changed, then answers null", async () => {
+		const started = Date.now();
+		expect(
+			await mock(D01, { longPollMs: 30 }).getSchedule({ after: 7 }),
+		).toBeNull();
+		expect(Date.now() - started).toBeGreaterThanOrEqual(25);
+	});
+
+	it("stops holding when aborted", async () => {
+		const controller = new AbortController();
+		const pending = mock(D01, { longPollMs: 10_000 }).getSchedule({
+			after: 7,
+			signal: controller.signal,
 		});
-		expect((await a.listTripUpdates("T-112")).map((x) => x.id)).toEqual([
-			"U-1",
-			"U-2",
-			"U-3",
-		]);
+		controller.abort();
+		await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+	});
+
+	it("gives a driver with no plan revision 0 and no trips", async () => {
+		expect(await mock(D03).getSchedule()).toEqual({ revision: 0, trips: [] });
 	});
 });

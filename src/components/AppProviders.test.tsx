@@ -5,19 +5,24 @@ import { defaultFixtures } from "@/lib/api/fixtures";
 import { createMockApi } from "@/lib/api/mock";
 import { useSession } from "@/lib/auth";
 import { createMockAuth, demoShipperSession } from "@/lib/auth/mock";
-import { useTrip, useTrips } from "@/lib/data";
+import { useBooking, useBookings } from "@/lib/data";
 import { AppProviders } from "./AppProviders";
 import { ErrorState, LoadingState } from "./states";
 
-const api = () => createMockApi(defaultFixtures, { latencyMs: 0 });
+const api = () =>
+	createMockApi(defaultFixtures, {
+		latencyMs: 0,
+		caller: () => ({ role: "shipper", shipperId: "S-01" }),
+	});
+const ownBookings = defaultFixtures.bookings.filter((r) => r.owner === "S-01");
 const auth = () => createMockAuth(demoShipperSession, { latencyMs: 0 });
 
 function Probe() {
 	const session = useSession();
-	const trips = useTrips();
+	const bookings = useBookings();
 	return (
 		<p>
-			{session()?.displayName}:{trips().length}
+			{session()?.displayName}:{bookings().length}
 		</p>
 	);
 }
@@ -32,14 +37,14 @@ describe("AppProviders", () => {
 			</AppProviders>
 		));
 		flush();
-		const expected = `${demoShipperSession.displayName}:${defaultFixtures.trips.length}`;
+		const expected = `${demoShipperSession.displayName}:${ownBookings.length}`;
 		expect(await screen.findByText(expected)).toBeTruthy();
 	});
 
 	it("routes an async API error to the Errored boundary", async () => {
 		function Missing() {
-			const trip = useTrip(() => "T-999");
-			return <p>{trip().id}</p>;
+			const booking = useBooking(() => "B-9999");
+			return <p>{booking().id}</p>;
 		}
 		render(() => (
 			<AppProviders api={api()} auth={auth()}>
@@ -53,7 +58,7 @@ describe("AppProviders", () => {
 			</AppProviders>
 		));
 		flush();
-		expect(await screen.findByText("Trip T-999 not found")).toBeTruthy();
+		expect(await screen.findByText("Booking B-9999 not found.")).toBeTruthy();
 		expect(screen.getByText("Try again")).toBeTruthy();
 	});
 });

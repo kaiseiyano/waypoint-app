@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	formatDateTimeJst,
+	formatDistanceKm,
+	formatDuration,
 	formatPercent,
 	formatTimeJst,
 	formatYen,
@@ -10,7 +12,7 @@ import {
 
 describe("formatYen", () => {
 	it("formats with a thousands separator", () => {
-		expect(formatYen(2040)).toBe("¥2,040");
+		expect(formatYen(4500)).toBe("¥4,500");
 		expect(formatYen(0)).toBe("¥0");
 	});
 	it("uses the half-width yen sign", () => {
@@ -18,6 +20,32 @@ describe("formatYen", () => {
 	});
 	it("throws RangeError for non-integers", () => {
 		expect(() => formatYen(10.5)).toThrow(RangeError);
+	});
+});
+
+describe("formatDistanceKm", () => {
+	it("rounds to whole kilometres from 10 km", () => {
+		expect(formatDistanceKm(71000)).toBe("71 km");
+		expect(formatDistanceKm(248400)).toBe("248 km");
+	});
+	it("keeps one decimal under 10 km", () => {
+		expect(formatDistanceKm(400)).toBe("0.4 km");
+		expect(formatDistanceKm(9_960)).toBe("10 km");
+		expect(formatDistanceKm(0)).toBe("0 km");
+	});
+});
+
+describe("formatDuration", () => {
+	it("shows minutes under an hour", () => {
+		expect(formatDuration(3300)).toBe("55 min");
+		expect(formatDuration(0)).toBe("0 min");
+	});
+	it("shows hours and minutes", () => {
+		expect(formatDuration(9600)).toBe("2 h 40 min");
+		expect(formatDuration(7200)).toBe("2 h");
+	});
+	it("rounds to the nearest minute", () => {
+		expect(formatDuration(89)).toBe("1 min");
 	});
 });
 

@@ -1,84 +1,114 @@
-// The only way views read data. Each hook takes accessors and returns an async memo to read under <Loading>.
-// Reads are plain createMemo (createProjection can replace it for keyed reconciliation later);
-// useCreateBooking and useStartTrip are mutations, actions. Pages refetch their lists when they mount.
+// The only way views read data. Each read hook returns an async memo to read under <Loading>;
+// the token identifies the caller, so no hook takes a shipper or driver id.
+// Live reads stream through `from()`, which closes the stream (and aborts its request)
+// when the memo re-runs or is disposed. Writes are actions.
 import {
 	action,
 	createMemo,
+	from,
 	refresh,
 	type Accessor,
 	type Refreshable,
 } from "solid-js";
-import { useApi } from "@/lib/api";
+import { useApi, type SaveResult } from "@/lib/api";
+import { pollWhile, watchSchedule } from "@/lib/api/poll";
 import type {
-	Booking,
+	BookingId,
 	BookingInput,
-	DriverId,
-	ShipperId,
-	Trip,
-	TripId,
+	BookingSummary,
+	Driver,
+	Warehouse,
+	WarehouseId,
+	WarehouseInput,
 } from "@/lib/domain";
 
-export function useTrips() {
+const isPending = (b: { status: string }) => b.status === "pending";
+
+/** The shipper's bookings, newest first; polled with backoff while any is still being planned. */
+export function useBookings() {
 	const api = useApi();
-	return createMemo(() => api.listTrips());
+	return createMemo(() =>
+		from(
+			pollWhile(
+				(signal) => api.listBookings({ signal }),
+				(list) => list.some(isPending),
+			),
+		),
+	);
 }
 
-export function useTrip(id: () => TripId) {
+/** One booking with its planning result; polled with backoff while it is pending. */
+export function useBooking(id: () => BookingId) {
 	const api = useApi();
-	return createMemo(() => api.getTrip(id()));
+	return createMemo(() => {
+		const bookingId = id();
+		return from(
+			pollWhile((signal) => api.getBooking(bookingId, { signal }), isPending),
+		);
+	});
 }
 
-export function useCurrentTrip(driverId: () => DriverId) {
+/** The shipper's warehouses, sorted by id. */
+export function useWarehouses() {
 	const api = useApi();
-	return createMemo(() => api.getCurrentTrip(driverId()));
+	return createMemo(() => api.listWarehouses());
 }
 
-export function useStops(tripId: () => TripId) {
+/** The driver's truck and shifts, or null before they are first saved. */
+export function useDriver() {
 	const api = useApi();
-	return createMemo(() => api.listStops(tripId()));
+	return createMemo(() => api.getDriver());
 }
 
-export function useTripUpdates(tripId: () => TripId) {
+/** The driver's schedule, kept current by long-polling: every new revision replaces the last. */
+export function useSchedule() {
 	const api = useApi();
-	return createMemo(() => api.listTripUpdates(tripId()));
+	return createMemo(() => from(watchSchedule(api)));
 }
 
-export function usePlaces() {
-	const api = useApi();
-	return createMemo(() => api.listPlaces());
-}
-
-export function useBookings(shipperId: () => ShipperId) {
-	const api = useApi();
-	return createMemo(() => api.listBookings(shipperId()));
-}
-
-/** Returns an action: `create(shipperId, input)` resolves to the new Booking, or rejects with the api's error unchanged. */
+/** Returns an action: `create(input)` resolves to the new booking's summary, or rejects with the api's error unchanged. */
 export function useCreateBooking() {
 	const api = useApi();
 	return action(async function* (
-		shipperId: ShipperId,
 		input: BookingInput,
-	): AsyncGenerator<void, Booking, unknown> {
-		const booking = await api.createBooking(shipperId, input);
+	): AsyncGenerator<void, BookingSummary, unknown> {
+		const summary = await api.createBooking(input);
 		yield;
-		return booking;
+		return summary;
 	});
 }
 
 /**
- * Returns an action: `start(tripId)` calls `api.startTrip`, then quietly refreshes `currentTrip`
- * (the memo from `useCurrentTrip` that the page reads) so a surrounding <Loading> keeps its content.
- * Resolves to the started Trip, or rejects with the api's error unchanged.
+ * Returns an action: `save(id, input)` registers or replaces a warehouse, then quietly
+ * refreshes `warehouses` (the memo from `useWarehouses`). Rejects with the api's error unchanged.
  */
-export function useStartTrip(currentTrip: Refreshable<Accessor<Trip | null>>) {
+export function useSaveWarehouse(
+	warehouses: Refreshable<Accessor<Warehouse[]>>,
+) {
 	const api = useApi();
 	return action(async function* (
-		tripId: TripId,
-	): AsyncGenerator<void, Trip, unknown> {
-		const trip = await api.startTrip(tripId);
-		refresh(currentTrip);
+		id: WarehouseId,
+		input: WarehouseInput,
+	): AsyncGenerator<void, SaveResult, unknown> {
+		const result = await api.putWarehouse(id, input);
+		refresh(warehouses);
 		yield;
-		return trip;
+		return result;
+	});
+}
+
+/**
+ * Returns an action: `save(driver)` registers or replaces the truck and shifts, then quietly
+ * refreshes `driver` (the memo from `useDriver`). Rejects with the api's error unchanged.
+ */
+export function useSaveDriver(driver: Refreshable<Accessor<Driver | null>>) {
+	const api = useApi();
+	return action(async function* (
+		input: Driver,
+	): AsyncGenerator<void, SaveResult, unknown> {
+		const result = await api.updateDriver(input);
+		refresh(driver);
+		yield;
+		return result;
 	});
 }

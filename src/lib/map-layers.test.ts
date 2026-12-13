@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { defaultFixtures } from "./api/fixtures";
 import { buildTripLayers } from "./map-layers";
 import { stopMarkerColor } from "./map-colors";
 import { routePath } from "./map";
 
-const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
+import { fiveStops as t112 } from "@/test/stops";
 
 // Layer props are typed per layer; the test reads them loosely.
 function byId(id: string): any {
@@ -48,15 +47,15 @@ describe("buildTripLayers", () => {
 		expect(round.backgroundBorderRadius).toBeGreaterThan(0);
 	});
 
-	it("draws numbers and names with characterSet auto, and a plus before added names", () => {
+	it("draws numbers and names with characterSet auto", () => {
 		const badges = byId("stop-badges").props;
 		const names = byId("place-names").props;
 		expect(names.characterSet).toBe("auto");
 		expect(badges.data.map(badges.getText)).toEqual(["2", "3", "4"]);
 		expect(names.data.map(names.getText)).toEqual([
 			"Kanazawa depot",
-			"+ Hakusan base (Namerikawa)",
-			"+ Uozu",
+			"Hakusan base (Namerikawa)",
+			"Uozu",
 			"Nagaoka",
 			"Niigata produce market",
 		]);
@@ -91,7 +90,9 @@ describe("buildTripLayers", () => {
 		expect(byIdOf([], "route").props.data).toEqual([]);
 		const one = buildTripLayers(t112.slice(0, 1));
 		expect(one.find((l) => l.id === "route")!.props.data).toEqual([]);
-		expect(one.find((l) => l.id === "stop-badges")!.props.data).toHaveLength(1);
+		expect(
+			one.find((l) => l.id === "stop-endpoint-badges")!.props.data,
+		).toHaveLength(1);
 	});
 });
 

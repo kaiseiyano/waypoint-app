@@ -5,6 +5,7 @@ import { paths } from "@/router";
 const nav = [
 	{ label: "Your bookings", href: paths.shipper() },
 	{ label: "Book a load", href: paths.shipper.new() },
+	{ label: "Warehouses", href: paths.shipper.warehouses() },
 ];
 
 export default function ShipperLayout(props: RouteSectionProps) {

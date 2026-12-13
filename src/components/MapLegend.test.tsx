@@ -1,48 +1,42 @@
 import { render, screen } from "@solidjs/testing-library";
 import { describe, expect, it } from "vitest";
-import { defaultFixtures } from "@/lib/api/fixtures";
+import { isWaypointStop } from "@/lib/schedule";
+import { fiveStops } from "@/test/stops";
 import { MapLegend } from "./MapLegend";
 
-const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
-const plain = t112.filter((s) => !s.addedByMatching);
+const direct = fiveStops.filter((s) => !isWaypointStop(s.kind));
 
 describe("MapLegend", () => {
-	it("shows text for every symbol, including added stops when the trip has them", () => {
-		render(() => <MapLegend stops={t112} />);
-		for (const t of [
-			"Start / end",
-			"Planned stop",
-			"Added by matching",
-			"Route",
-		]) {
+	it("shows text for every symbol, including stops on the way when the trip has them", () => {
+		render(() => <MapLegend stops={fiveStops} />);
+		for (const t of ["Start / end", "Stop on the way", "Route"]) {
 			expect(screen.getByText(t)).toBeTruthy();
 		}
 		const list = screen.getByRole("list", { name: "Map key" });
-		expect(list.children).toHaveLength(4);
-		expect(screen.getAllByRole("listitem")).toHaveLength(4);
+		expect(list.children).toHaveLength(3);
+		expect(screen.getAllByRole("listitem")).toHaveLength(3);
 	});
 
-	it("hides 'Added by matching' when no stop was added", () => {
-		render(() => <MapLegend stops={plain} />);
-		expect(screen.queryByText("Added by matching")).toBeNull();
+	it("hides 'Stop on the way' on a trip with only a start and an end", () => {
+		render(() => <MapLegend stops={direct} />);
+		expect(screen.queryByText("Stop on the way")).toBeNull();
 		expect(screen.getByRole("list", { name: "Map key" }).children).toHaveLength(
-			3,
+			2,
 		);
 	});
 
 	it("takes Japanese labels", () => {
 		render(() => (
 			<MapLegend
-				stops={t112}
+				stops={fiveStops}
 				labels={{
 					endpoints: "出発地・到着地",
-					planned: "予定の立ち寄り先",
-					added: "マッチングで追加",
+					waypoint: "途中の立ち寄り先",
 					route: "ルート",
 				}}
 			/>
 		));
-		expect(screen.getByText("マッチングで追加")).toBeTruthy();
+		expect(screen.getByText("途中の立ち寄り先")).toBeTruthy();
 		expect(screen.getByText("出発地・到着地")).toBeTruthy();
 		expect(screen.queryByText("Route")).toBeNull();
 	});

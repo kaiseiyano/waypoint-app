@@ -12,7 +12,7 @@ import {
 	stopMarkerColor,
 } from "./map-colors";
 import { routePath, stopMarkers, type StopMarker } from "./map";
-import type { Stop } from "./domain";
+import type { StopView } from "./schedule";
 
 // Styling values, all in pixels. Sized for a phone in a cab: a badge is about 30 px, names 16 px.
 const ROUTE_WIDTH_PX = 5;
@@ -63,19 +63,19 @@ function badgeLayer(id: string, data: StopMarker[], radiusPx: number) {
 	});
 }
 
-/** Added stops get a "+" before the name, so the added state is not colour alone. */
-export function markerName(m: Pick<StopMarker, "name" | "addedByMatching">) {
-	return m.addedByMatching ? `+ ${m.name}` : m.name;
+/** The place name drawn beside a marker. */
+export function markerName(m: Pick<StopMarker, "name">) {
+	return m.name;
 }
 
 /** Route line, numbered markers and place names for one trip. Fewer than 2 stops draw no route. */
-export function buildTripLayers(stops: Stop[]): Layer[] {
+export function buildTripLayers(stops: StopView[]): Layer[] {
 	const path = routePath(stops);
 	const routeData = path.length > 0 ? [{ path }] : [];
 	const markers = stopMarkers(stops);
-	const isEndpoint = (m: StopMarker) => m.kind === "start" || m.kind === "end";
-	const round = markers.filter((m) => !isEndpoint(m) || m.addedByMatching);
-	const endpoints = markers.filter((m) => isEndpoint(m) && !m.addedByMatching);
+	// Shape as well as colour: waypoint stops are round, the start and end square.
+	const round = markers.filter((m) => m.waypoint);
+	const endpoints = markers.filter((m) => !m.waypoint);
 	const sideSign = (m: StopMarker) => (m.labelSide === "right" ? 1 : -1);
 
 	return [

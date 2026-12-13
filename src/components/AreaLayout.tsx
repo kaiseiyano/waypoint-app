@@ -5,10 +5,14 @@ import { LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { UserMenu } from "@/components/UserMenu";
+import { readApiUrl } from "@/lib/api";
 import { APP_NAME } from "@/lib/constants";
 import type { Role } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 import { paths } from "@/router";
+
+/** True when no API URL is set, so the pages show the mock API's demo data. */
+const SIMULATED = readApiUrl() === null;
 
 export interface NavItem {
 	label: string;
@@ -58,7 +62,9 @@ export function AreaLayout(props: {
 						)}
 					</Show>
 					<div class="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-						<Badge variant="secondary">Simulated data</Badge>
+						<Show when={SIMULATED}>
+							<Badge variant="secondary">Simulated data</Badge>
+						</Show>
 						<Loading fallback={<span class="text-muted-foreground">…</span>}>
 							<UserMenu />
 						</Loading>

@@ -13,9 +13,10 @@ const sources = import.meta.glob<string>(
 	{ query: "?raw", import: "default", eager: true },
 );
 
-// Alias or relative specifiers that end at a mock/fixtures module.
+// Alias or relative specifiers that end at a mock/fixtures module, or at the HTTP
+// client or its polling streams: views reach the API only through @/lib/data.
 const forbidden =
-	/from\s+["'](?:@\/lib\/(?:api\/(?:mock|fixtures)|auth\/mock)|(?:\.{1,2}\/)+(?:(?:lib\/)?(?:api\/(?:mock|fixtures)|auth\/mock)|mock|fixtures))["']/;
+	/from\s+["'](?:@\/lib\/(?:api\/(?:mock|fixtures|rest|poll)|auth\/mock)|(?:\.{1,2}\/)+(?:(?:lib\/)?(?:api\/(?:mock|fixtures|rest|poll)|auth\/mock)|mock|fixtures))["']/;
 
 // Views must not reach the Supabase SDK or client directly (alias or relative).
 const supabaseImport =
@@ -28,7 +29,7 @@ describe("seams", () => {
 		expect(files.length).toBeGreaterThan(10);
 	});
 
-	it("no view imports a mock or fixtures module", () => {
+	it("no view imports a mock, fixtures, the REST client or its streams", () => {
 		const offenders = files
 			.filter(([, text]) => forbidden.test(text))
 			.map(([path]) => path);
@@ -61,6 +62,9 @@ describe("seams", () => {
 		for (const spec of [
 			"@/lib/api/mock",
 			"@/lib/api/fixtures",
+			"@/lib/api/rest",
+			"@/lib/api/poll",
+			"../lib/api/rest",
 			"@/lib/auth/mock",
 			"../lib/api/mock",
 			"../../lib/auth/mock",

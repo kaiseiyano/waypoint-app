@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
-import { NotFoundError } from "@/lib/api";
+import { ApiError, NotFoundError } from "@/lib/api";
 import { EmptyState, ErrorState, LoadingState } from "./states";
 
 describe("states", () => {
@@ -17,12 +17,24 @@ describe("states", () => {
 	it("ErrorState shows the message and calls reset", () => {
 		const reset = vi.fn();
 		render(() => (
-			<ErrorState error={new NotFoundError("Trip", "T-1")} reset={reset} />
+			<ErrorState error={new NotFoundError("Booking", "B-1")} reset={reset} />
 		));
 		expect(screen.getByText("Something went wrong")).toBeTruthy();
-		expect(screen.getByText("Trip T-1 not found")).toBeTruthy();
+		expect(screen.getByText("Booking B-1 not found.")).toBeTruthy();
 		fireEvent.click(screen.getByText("Try again"));
 		expect(reset).toHaveBeenCalledOnce();
+	});
+
+	it("ErrorState puts an access error in plain words", () => {
+		render(() => (
+			<ErrorState
+				error={
+					new ApiError("forbidden", "Driver account required.", { status: 403 })
+				}
+			/>
+		));
+		expect(screen.getByText("Your account's role can't do this.")).toBeTruthy();
+		expect(screen.queryByText("Driver account required.")).toBeNull();
 	});
 
 	it("ErrorState hides the button without reset", () => {

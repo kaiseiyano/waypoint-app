@@ -1,6 +1,7 @@
 // Pure helpers that turn a trip's stops into what the map layers draw. No map library imports.
 import { MAP_MIN_BOUNDS_SPAN_DEG, MAP_TILES_HOST } from "./constants";
-import type { LngLat, Stop, StopKind } from "./domain";
+import type { LngLat } from "./domain";
+import { isWaypointStop, type StopKind, type StopView } from "./schedule";
 
 /** A south-west and north-east corner, [[west, south], [east, north]]; the shape fitBounds accepts. */
 export type MapBounds = [LngLat, LngLat];
@@ -15,7 +16,8 @@ export interface StopMarker {
 	/** Place name. */
 	name: string;
 	kind: StopKind;
-	addedByMatching: boolean;
+	/** A stop between the first and the last (see isWaypointStop). */
+	waypoint: boolean;
 	/** Which side of the marker the place name goes: the side facing the centre of the stops, so it never runs off the map edge. */
 	labelSide: LabelSide;
 	/** Where the place name sits vertically. Close neighbours on the same side get "top" (below) and "bottom" (above) so their names don't overlap. */
@@ -36,7 +38,7 @@ const NUDGE_SHARE = 0.08;
 export const MARKER_NUDGE_PX = 12;
 
 /** Copy of the stops ordered by sequence, then id. The input is not changed. */
-function sortStops(stops: Stop[]): Stop[] {
+function sortStops(stops: StopView[]): StopView[] {
 	return [...stops].sort(
 		(a, b) =>
 			a.sequence - b.sequence || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
@@ -44,13 +46,13 @@ function sortStops(stops: Stop[]): Stop[] {
 }
 
 /** Stop positions in order, for a PathLayer. Empty when there are fewer than 2 stops. */
-export function routePath(stops: Stop[]): LngLat[] {
+export function routePath(stops: StopView[]): LngLat[] {
 	if (stops.length < 2) return [];
 	return sortStops(stops).map((s) => s.place.lngLat);
 }
 
 /** One marker per stop, in order. */
-export function stopMarkers(stops: Stop[]): StopMarker[] {
+export function stopMarkers(stops: StopView[]): StopMarker[] {
 	const sorted = sortStops(stops);
 	const bounds = stopsBounds(stops);
 	if (!bounds) return [];
@@ -110,7 +112,7 @@ export function stopMarkers(stops: Stop[]): StopMarker[] {
 			label: String(s.sequence),
 			name: s.place.name,
 			kind: s.kind,
-			addedByMatching: s.addedByMatching,
+			waypoint: isWaypointStop(s.kind),
 			labelSide: sides[i],
 			labelVertical,
 			pixelOffset: [ox, oy],
@@ -119,7 +121,7 @@ export function stopMarkers(stops: Stop[]): StopMarker[] {
 }
 
 /** Box around every stop, widened around its centre to the minimum span. Null when there are no stops. */
-export function stopsBounds(stops: Stop[]): MapBounds | null {
+export function stopsBounds(stops: StopView[]): MapBounds | null {
 	if (stops.length === 0) return null;
 	let west = Infinity;
 	let south = Infinity;
@@ -149,16 +151,16 @@ export function stopsBounds(stops: Stop[]): MapBounds | null {
 	];
 }
 
-/** One sentence for screen readers: "5 stops, Kanazawa depot to Niigata produce market, 2 added by matching". */
-export function routeSummary(stops: Stop[]): string {
+/** One sentence for screen readers: "4 stops, Kanazawa depot to Niigata market, 2 on the way". */
+export function routeSummary(stops: StopView[]): string {
 	if (stops.length === 0) return "No stops.";
 	const sorted = sortStops(stops);
 	const count = `${sorted.length} ${sorted.length === 1 ? "stop" : "stops"}`;
 	const first = sorted[0].place.name;
 	const last = sorted[sorted.length - 1].place.name;
 	const parts = [count, sorted.length > 1 ? `${first} to ${last}` : first];
-	const added = sorted.filter((s) => s.addedByMatching).length;
-	if (added > 0) parts.push(`${added} added by matching`);
+	const onTheWay = sorted.filter((s) => isWaypointStop(s.kind)).length;
+	if (onTheWay > 0) parts.push(`${onTheWay} on the way`);
 	return `${parts.join(", ")}.`;
 }
 

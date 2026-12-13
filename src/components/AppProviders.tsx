@@ -3,8 +3,8 @@ import { type AuthClient, AuthProvider, createAuthClient } from "@/lib/auth";
 import { ApiProvider, createApi, type WaypointApi } from "@/lib/api";
 
 /**
- * Wires the auth and data seams. Auth sits outside the API on purpose: a real
- * API (Supabase) will need the signed-in user's token. Tests pass in fakes.
+ * Wires the auth and data seams. Auth sits outside the API on purpose: the API
+ * sends the signed-in user's token (and the mock reads the session). Tests pass in fakes.
  */
 export function AppProviders(props: {
 	api?: WaypointApi;
@@ -15,7 +15,7 @@ export function AppProviders(props: {
 	// oxlint-disable-next-line solid/reactivity -- injected once, never swapped
 	const auth = props.auth ?? createAuthClient();
 	// oxlint-disable-next-line solid/reactivity -- injected once, never swapped
-	const api = props.api ?? createApi();
+	const api = props.api ?? createApi(auth);
 	return (
 		<AuthProvider client={auth}>
 			<ApiProvider api={api}>{props.children}</ApiProvider>
