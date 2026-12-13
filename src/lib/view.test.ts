@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { BookingStatus, TripStatus } from "./domain";
 import {
+	bookingRouteLabel,
 	bookingStatusBadgeVariant,
 	bookingStatusLabel,
 	initials,
 	roleTitle,
 	loadRatio,
+	palletsLabel,
 	routeLabel,
 	tripStatusBadgeVariant,
 	tripStatusLabel,
@@ -13,6 +15,22 @@ import {
 } from "./view";
 
 describe("view", () => {
+	it("bookingRouteLabel joins pick-up and drop-off", () => {
+		expect(
+			bookingRouteLabel({
+				pickup: { id: "P-1", name: "Hakusan Farm", lngLat: [0, 0] },
+				dropoff: { id: "P-2", name: "Kanazawa Market", lngLat: [0, 0] },
+			}),
+		).toBe("Hakusan Farm → Kanazawa Market");
+	});
+
+	it("palletsLabel is singular only for exactly one", () => {
+		expect(palletsLabel(1)).toBe("1 pallet");
+		expect(palletsLabel(1.5)).toBe("1.5 pallets");
+		expect(palletsLabel(3)).toBe("3 pallets");
+		expect(palletsLabel(0.5)).toBe("0.5 pallets");
+	});
+
 	it("loadRatio divides and guards zero capacity", () => {
 		expect(loadRatio(4, 16)).toBe(0.25);
 		expect(loadRatio(4, 0)).toBe(0);

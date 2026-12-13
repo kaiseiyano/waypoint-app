@@ -1,8 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@solidjs/testing-library";
 import { createRouter, memoryHistory } from "@solidjs/router";
 import { Errored, flush, Loading } from "solid-js";
 import { captureArtifact, expectNoDiagnostics } from "@solidjs/diagnostics";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthError } from "@/lib/auth/errors";
 import { AppProviders } from "@/components/AppProviders";
@@ -59,16 +65,26 @@ function renderAt(
 }
 
 describe("routes", () => {
-	it("/shipper shows its label, the session and no nav", async () => {
+	it("/shipper shows its label, the session and its nav", async () => {
 		renderAt("/shipper");
-		expect(await screen.findByText("Booking form")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Your bookings" }),
+		).toBeTruthy();
 		expect(screen.getByText("Shipper")).toBeTruthy();
 		expect(
 			screen.getByRole("button", {
 				name: `Account menu, ${demoShipperSession.displayName}`,
 			}),
 		).toBeTruthy();
-		expect(screen.queryByRole("navigation")).toBeNull();
+		const nav = screen.getByRole("navigation", { name: "Shipper" });
+		expect(
+			within(nav)
+				.getAllByRole("link")
+				.map((a) => [a.textContent, a.getAttribute("href")]),
+		).toEqual([
+			["Your bookings", "/shipper"],
+			["Book a load", "/shipper/new"],
+		]);
 	});
 
 	it("/driver shows its label, the session and no nav", async () => {
@@ -140,12 +156,128 @@ describe("routes", () => {
 				.getByRole("link", { name: "Go to your page" })
 				.getAttribute("href"),
 		).toBe("/driver");
-		expect(screen.queryByText("Booking form")).toBeNull();
+		expect(screen.queryByRole("heading", { name: "Your bookings" })).toBeNull();
 	});
 
 	it("/dispatch is a page not found", async () => {
 		renderAt("/dispatch");
 		expect(await screen.findByText("Page Not Found")).toBeTruthy();
+	});
+});
+
+describe("shipper bookings", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("/shipper lists the shipper's own bookings with their status", async () => {
+		renderAt("/shipper");
+		const rows = await screen.findAllByRole("listitem");
+		expect(rows.map((r) => /B-\d+/.exec(r.textContent ?? "")?.[0])).toEqual([
+			"B-0431",
+			"B-0467",
+			"B-0455",
+		]);
+		expect(within(rows[0]!).getByText("Confirmed")).toBeTruthy();
+		expect(within(rows[1]!).getByText("Truck proposed")).toBeTruthy();
+		expect(within(rows[2]!).getByText("Finding a truck")).toBeTruthy();
+		expect(screen.queryByText("B-0412")).toBeNull();
+		expect(
+			screen
+				.getAllByRole("link", { name: "Book a load" })
+				.map((a) => a.getAttribute("href")),
+		).toEqual(["/shipper/new", "/shipper/new"]);
+	});
+
+	it("marks only the current page in the nav", async () => {
+		renderAt("/shipper/new");
+		await screen.findByLabelText("What are you sending?");
+		const nav = screen.getByRole("navigation", { name: "Shipper" });
+		await waitFor(() =>
+			expect(
+				within(nav)
+					.getAllByRole("link")
+					.map((a) => a.getAttribute("aria-current")),
+			).toEqual([null, "page"]),
+		);
+	});
+
+	it("/shipper/new shows the form with the places as options", async () => {
+		renderAt("/shipper/new");
+		const pickup = (await screen.findByLabelText(
+			"Pick up from",
+		)) as HTMLSelectElement;
+		expect(screen.getByRole("heading", { name: "Book a load" })).toBeTruthy();
+		expect(
+			Array.from(pickup.options)
+				.slice(1)
+				.map((o) => o.textContent),
+		).toEqual(defaultFixtures.places.map((p) => p.name).sort());
+		expect(
+			screen
+				.getByRole("link", { name: "Back to your bookings" })
+				.getAttribute("href"),
+		).toBe("/shipper");
+	});
+
+	it("/shipper/new without a shipperId says the account isn't linked", async () => {
+		renderAt("/shipper/new", {
+			session: { ...demoShipperSession, shipperId: undefined },
+		});
+		expect(
+			await screen.findByText("Your account isn't linked to a shipper."),
+		).toBeTruthy();
+	});
+
+	it("a driver opening /shipper/new is told it is for shippers", async () => {
+		renderAt("/shipper/new", { session: demoDriverSession });
+		expect(await screen.findByText("This page is for shippers.")).toBeTruthy();
+		expect(screen.queryByLabelText("What are you sending?")).toBeNull();
+	});
+
+	it("books a load, lands on the list with a toast and the new booking, no diagnostics", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-12T03:00:00Z")); // 12:00 JST
+		const { artifact } = await captureArtifact(
+			async () => {
+				renderAt("/shipper/new");
+				const type = (label: string, value: string) => {
+					fireEvent.input(screen.getByLabelText(label), { target: { value } });
+					flush();
+				};
+				const choose = (label: string, value: string) => {
+					fireEvent.change(screen.getByLabelText(label), {
+						target: { value },
+					});
+					flush();
+				};
+				await screen.findByLabelText("What are you sending?");
+				type("What are you sending?", "Plums, 20 boxes");
+				type("Pallets", "2");
+				choose("Pick up from", defaultFixtures.places[7]!.id);
+				choose("Deliver to", defaultFixtures.places[2]!.id);
+				type("Ready from", "2026-12-12T14:00");
+				type("Deliver by", "2026-12-12T18:00");
+				fireEvent.click(screen.getByRole("button", { name: "Book this load" }));
+
+				expect(
+					await screen.findByRole("heading", { name: "Your bookings" }),
+				).toBeTruthy();
+				expect(await screen.findByText("Booked B-0468.")).toBeTruthy();
+				// The toast is a list item too, so count the booking headings.
+				await screen.findByText("B-0468");
+				expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(4);
+				const added = screen.getByText("B-0468").closest("li")!;
+				expect(within(added).getByText("Plums, 20 boxes")).toBeTruthy();
+				expect(within(added).getByText("Finding a truck")).toBeTruthy();
+				expect(screen.queryByLabelText("What are you sending?")).toBeNull();
+			},
+			{ scenario: "book a load" },
+		);
+		// The form's "Booking…" flag clearing is an expected, info-level revert.
+		expectNoDiagnostics(artifact, {
+			allow: ["FALLBACK_FLASH", "OPTIMISTIC_REVERTED"],
+		});
 	});
 });
 
@@ -164,7 +296,9 @@ describe("redirects", () => {
 
 	it("/ goes to the shipper page for a shipper", async () => {
 		renderAt("/", { session: demoShipperSession });
-		expect(await screen.findByText("Booking form")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Your bookings" }),
+		).toBeTruthy();
 	});
 
 	it("/ goes to the driver page for a driver", async () => {
@@ -185,7 +319,9 @@ describe("redirects", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Continue with Google" }),
 		);
-		expect(await screen.findByText("Booking form")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Your bookings" }),
+		).toBeTruthy();
 		expect(screen.queryByText("This page is for drivers.")).toBeNull();
 	});
 
@@ -199,7 +335,9 @@ describe("redirects", () => {
 		}) as HTMLButtonElement;
 		await waitFor(() => expect(next.disabled).toBe(false));
 		fireEvent.click(next);
-		expect(await screen.findByText("Booking form")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Your bookings" }),
+		).toBeTruthy();
 	});
 });
 
@@ -241,7 +379,9 @@ describe("sign-in routes", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Continue with Google" }),
 		);
-		expect(await screen.findByText("Booking form")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Your bookings" }),
+		).toBeTruthy();
 	});
 
 	it("/login redirects a signed-in user", async () => {
@@ -304,7 +444,9 @@ describe("sign-in routes", () => {
 
 	it("/welcome redirects a user who already has a role", async () => {
 		renderAt("/welcome");
-		expect(await screen.findByText("Booking form")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Your bookings" }),
+		).toBeTruthy();
 	});
 
 	it("/welcome signed out goes to sign-in", async () => {
@@ -547,8 +689,9 @@ describe("auth failure", () => {
 
 describe("reactivity diagnostics", () => {
 	const cases: [string, () => Promise<unknown>, (Session | null)?][] = [
-		["/", () => screen.findByText("Booking form")],
-		["/shipper", () => screen.findByText("Booking form")],
+		["/", () => screen.findByRole("heading", { name: "Your bookings" })],
+		["/shipper/new", () => screen.findByLabelText("What are you sending?")],
+		["/shipper", () => screen.findByRole("heading", { name: "Your bookings" })],
 		["/driver", () => screen.findByText("T-112"), demoDriverSession],
 		["/login", () => screen.findByText("Sign in to Waypoint"), null],
 		[

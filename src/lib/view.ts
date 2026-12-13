@@ -1,6 +1,7 @@
 // Pure view-model helpers, so components hold no logic.
 import type { BadgeProps } from "@/components/ui/badge";
 import type {
+	Booking,
 	BookingStatus,
 	Role,
 	Trip,
@@ -18,6 +19,18 @@ export function loadRatio(
 
 export function routeLabel(trip: Pick<Trip, "origin" | "destination">): string {
 	return `${trip.origin.name} → ${trip.destination.name}`;
+}
+
+/** "Hakusan Farm → Kanazawa Market". */
+export function bookingRouteLabel(
+	booking: Pick<Booking, "pickup" | "dropoff">,
+): string {
+	return `${booking.pickup.name} → ${booking.dropoff.name}`;
+}
+
+/** "1 pallet", "1.5 pallets". */
+export function palletsLabel(pallets: number): string {
+	return `${pallets} ${pallets === 1 ? "pallet" : "pallets"}`;
 }
 
 export function tripStatusLabel(status: TripStatus): string {

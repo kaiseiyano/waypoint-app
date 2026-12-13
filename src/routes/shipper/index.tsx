@@ -1,19 +1,20 @@
 import { Title } from "@solidjs/meta";
 import { Errored, Loading, Show } from "solid-js";
+import { BookingList, BookLink } from "@/components/BookingList";
 import { PageHeader } from "@/components/PageHeader";
-import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { useSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/constants";
+import { useBookings } from "@/lib/data";
 
 export default function ShipperHome() {
 	const session = useSession();
 	return (
 		<div class="mx-auto flex max-w-2xl flex-col gap-6">
-			<Title>{pageTitle("Bookings")}</Title>
+			<Title>{pageTitle("Your bookings")}</Title>
 			<PageHeader
-				title="Bookings"
-				description="Book a load and follow its status."
+				title="Your bookings"
+				description="Loads you've booked and where they are."
 			/>
 			<Errored
 				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
@@ -25,11 +26,24 @@ export default function ShipperHome() {
 							<EmptyState title="Your account isn't linked to a shipper." />
 						}
 					>
-						<Placeholder
-							title="Booking form"
-							description="Book a load: what, how many pallets, where from and to, and when."
-						/>
+						{(shipperId) => <Bookings shipperId={shipperId()} />}
 					</Show>
+				</Loading>
+			</Errored>
+		</div>
+	);
+}
+
+function Bookings(props: { shipperId: string }) {
+	const bookings = useBookings(() => props.shipperId);
+	return (
+		<div class="flex flex-col gap-4">
+			<BookLink class="self-start" />
+			<Errored
+				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
+			>
+				<Loading fallback={<LoadingState />}>
+					<BookingList bookings={bookings()} />
 				</Loading>
 			</Errored>
 		</div>

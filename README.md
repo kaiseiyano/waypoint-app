@@ -3,7 +3,7 @@
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
 - **Driver:** gets a map and a schedule (coming). Today: the current trip and stop list.
-- **Shipper:** books loads with a form (coming). Today: a placeholder page for the booking form.
+- **Shipper:** books loads with a form and sees their bookings. Today: the bookings list and the booking form.
 
 This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings) is still simulated and comes from an in-memory mock.
 
@@ -45,18 +45,19 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL              | `paths` call               | Shows today                                                                  |
-| ---------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.     |
-| `/shipper`       | `paths.shipper()`          | The shipper's page. Placeholder for the booking form.                        |
-| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.  |
-| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
-| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
-| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                  |
-| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.  |
-| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                             |
+| URL              | `paths` call               | Shows today                                                                    |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------ |
+| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.       |
+| `/shipper`       | `paths.shipper()`          | "Your bookings": the shipper's bookings with status, and a "Book a load" link. |
+| `/shipper/new`   | `paths.shipper.new()`      | "Book a load": the booking form. On success: a toast, then back to the list.   |
+| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.    |
+| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).          |
+| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.   |
+| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                    |
+| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.    |
+| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                               |
 
-Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list, which no area uses today.
+Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list. The shipper area uses it ("Your bookings", "Book a load"); the driver area has none.
 
 ## Sign-in setup
 
@@ -95,7 +96,7 @@ src/
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
   components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
-                     AuthCard, GoogleSignInButton, FormError, BookingForm, StopList, PageHeader,
+                     AuthCard, GoogleSignInButton, FormError, BookingForm, BookingList, StopList, PageHeader,
                      states, Placeholder; TripsTable and NotDesignedYet are unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
