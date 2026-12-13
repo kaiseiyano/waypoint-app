@@ -7,9 +7,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { useSession } from "@/lib/auth";
 import { APP_NAME } from "@/lib/constants";
 import type { Role } from "@/lib/domain";
-import type { NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { paths } from "@/router";
+
+export interface NavItem {
+	label: string;
+	href: string;
+}
 
 function SessionLabel() {
 	const session = useSession();

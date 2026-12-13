@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { defaultFixtures } from "@/lib/api/fixtures";
 import { createMockApi } from "@/lib/api/mock";
 import { useSession } from "@/lib/auth";
-import { createMockAuth, demoSession } from "@/lib/auth/mock";
+import { createMockAuth, demoShipperSession } from "@/lib/auth/mock";
 import { useTrip, useTrips } from "@/lib/data";
 import { AppProviders } from "./AppProviders";
 import { ErrorState, LoadingState } from "./states";
 
 const api = () => createMockApi(defaultFixtures, { latencyMs: 0 });
-const auth = () => createMockAuth(demoSession, { latencyMs: 0 });
+const auth = () => createMockAuth(demoShipperSession, { latencyMs: 0 });
 
 function Probe() {
 	const session = useSession();
@@ -32,7 +32,7 @@ describe("AppProviders", () => {
 			</AppProviders>
 		));
 		flush();
-		const expected = `${demoSession.displayName}:${defaultFixtures.trips.length}`;
+		const expected = `${demoShipperSession.displayName}:${defaultFixtures.trips.length}`;
 		expect(await screen.findByText(expected)).toBeTruthy();
 	});
 

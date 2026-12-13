@@ -1,6 +1,6 @@
 import type { Session as SupabaseSession, User } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ProfilePatch, SelfServiceRole, Session } from "@/lib/domain";
+import type { ProfilePatch, Role, Session } from "@/lib/domain";
 import type { Database } from "@/lib/supabase";
 import { AuthError } from "./errors";
 import { safeNextPath } from "./next";
@@ -19,7 +19,11 @@ function metaString(user: User, key: string): string | undefined {
 	return typeof value === "string" && value ? value : undefined;
 }
 
-/** Pure mapping from the auth user and the two rows to the app's `Session`. */
+/**
+ * Pure mapping from the auth user and the two rows to the app's `Session`. This is the
+ * one place the stored `roles` array becomes a single `role`: the first driver or
+ * shipper entry (a leftover 'dispatcher' means no role).
+ */
 export function toSession(
 	user: User,
 	profile: Pick<ProfileRow, "display_name" | "org"> | null,
@@ -35,7 +39,9 @@ export function toSession(
 		userId: user.id,
 		displayName,
 		org: profile?.org ?? "",
-		roles: access?.roles ?? [],
+		role:
+			access?.roles.find((r): r is Role => r === "driver" || r === "shipper") ??
+			null,
 	};
 	if (user.email) session.email = user.email;
 	const avatarUrl =
@@ -138,7 +144,7 @@ export function createSupabaseAuth(
 			// The page redirects away; nothing to notify.
 		},
 
-		async chooseRole(role: SelfServiceRole) {
+		async chooseRole(role: Role) {
 			if (!(await currentSession()))
 				throw new AuthError("not_signed_in", NOT_SIGNED_IN);
 			if ((role as string) !== "shipper" && (role as string) !== "driver")

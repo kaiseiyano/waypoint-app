@@ -1,6 +1,6 @@
 // Pure view-model helpers, so components hold no logic.
 import type { BadgeProps } from "@/components/ui/badge";
-import type { Trip, TripStatus, TruckType } from "./domain";
+import type { Role, Trip, TripStatus, TruckType } from "./domain";
 
 /** Load as a 0..1 ratio; 0 when capacity is not positive. */
 export function loadRatio(
@@ -50,3 +50,9 @@ export function tripStatusBadgeVariant(
 			return "approved";
 	}
 }
+
+/** Display words for a role: "a shipper", "for drivers". */
+export const roleLabel: Record<Role, { singular: string; plural: string }> = {
+	shipper: { singular: "shipper", plural: "shippers" },
+	driver: { singular: "driver", plural: "drivers" },
+};

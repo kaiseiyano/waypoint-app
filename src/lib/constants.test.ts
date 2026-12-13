@@ -3,7 +3,7 @@ import { APP_NAME, pageTitle } from "./constants";
 
 describe("pageTitle", () => {
 	it("appends the product name", () => {
-		expect(pageTitle("Dispatch")).toBe("Dispatch - Waypoint");
-		expect(pageTitle("Dispatch")).toBe(`Dispatch - ${APP_NAME}`);
+		expect(pageTitle("Home")).toBe("Home - Waypoint");
+		expect(pageTitle("Home")).toBe(`Home - ${APP_NAME}`);
 	});
 });

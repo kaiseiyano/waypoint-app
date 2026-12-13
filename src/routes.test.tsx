@@ -9,7 +9,8 @@ import type { WaypointApi } from "@/lib/api";
 import { createMockApi } from "@/lib/api/mock";
 import {
 	createMockAuth,
-	demoSession,
+	demoDriverSession,
+	demoShipperSession,
 	newGoogleUserSession,
 } from "@/lib/auth/mock";
 import type { Session } from "@/lib/domain";
@@ -20,7 +21,7 @@ function renderAt(
 	url: string,
 	opts: {
 		api?: WaypointApi;
-		/** `null` starts signed out. Defaults to the demo session. */
+		/** `null` starts signed out. Defaults to the demo shipper. */
 		session?: Session | null;
 		googleSession?: Session;
 	} = {},
@@ -33,7 +34,7 @@ function renderAt(
 		<AppProviders
 			api={opts.api ?? createMockApi(defaultFixtures, { latencyMs: 0 })}
 			auth={createMockAuth(
-				opts.session === undefined ? demoSession : opts.session,
+				opts.session === undefined ? demoShipperSession : opts.session,
 				{ latencyMs: 0, googleSession: opts.googleSession },
 			)}
 		>
@@ -50,37 +51,6 @@ function renderAt(
 }
 
 describe("routes", () => {
-	it("/dispatch shows the header, the session and the current nav item", async () => {
-		renderAt("/dispatch");
-		expect(await screen.findByText("Simulated data")).toBeTruthy();
-		expect(
-			await screen.findByText(
-				`${demoSession.displayName} (${demoSession.org})`,
-			),
-		).toBeTruthy();
-		expect(
-			await screen.findByRole("rowheader", { name: "T-107" }),
-		).toBeTruthy();
-		expect(screen.getByRole("rowheader", { name: "T-112" })).toBeTruthy();
-		const current = screen.getByRole("link", { name: "Dispatch" });
-		expect(current.getAttribute("aria-current")).toBe("page");
-		expect(
-			screen.getByRole("link", { name: "Trips" }).getAttribute("aria-current"),
-		).toBeNull();
-	});
-
-	it("/dispatch/bookings renders a stub page", async () => {
-		renderAt("/dispatch/bookings");
-		expect(
-			await screen.findByText("This page isn't designed yet."),
-		).toBeTruthy();
-		expect(
-			screen
-				.getByRole("link", { name: "Bookings" })
-				.getAttribute("aria-current"),
-		).toBe("page");
-	});
-
 	it("/shipper shows its label, the session and no nav", async () => {
 		renderAt("/shipper");
 		const log = await screen.findByRole("log");
@@ -88,13 +58,15 @@ describe("routes", () => {
 		expect(log).toHaveTextContent("When does it need to reach Niigata?");
 		expect(screen.getByText("Shipper")).toBeTruthy();
 		expect(
-			screen.getByText(`${demoSession.displayName} (${demoSession.org})`),
+			screen.getByText(
+				`${demoShipperSession.displayName} (${demoShipperSession.org})`,
+			),
 		).toBeTruthy();
 		expect(screen.queryByRole("navigation")).toBeNull();
 	});
 
 	it("/driver shows its label, the session and no nav", async () => {
-		renderAt("/driver");
+		renderAt("/driver", { session: demoDriverSession });
 		expect(await screen.findByText("T-112")).toBeTruthy();
 		const items = await screen.findAllByRole("listitem");
 		expect(items).toHaveLength(5);
@@ -107,13 +79,17 @@ describe("routes", () => {
 		]);
 		expect(screen.getByText("Driver")).toBeTruthy();
 		expect(
-			screen.getByText(`${demoSession.displayName} (${demoSession.org})`),
+			screen.getByText(
+				`${demoDriverSession.displayName} (${demoDriverSession.org})`,
+			),
 		).toBeTruthy();
 		expect(screen.queryByRole("navigation")).toBeNull();
 	});
 
 	it("/driver without a driverId says the account isn't linked", async () => {
-		renderAt("/driver", { session: { ...demoSession, driverId: undefined } });
+		renderAt("/driver", {
+			session: { ...demoDriverSession, driverId: undefined },
+		});
 		expect(
 			await screen.findByText("Your account isn't linked to a driver."),
 		).toBeTruthy();
@@ -121,55 +97,103 @@ describe("routes", () => {
 
 	it("/driver with no current trip says none is assigned", async () => {
 		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
-		renderAt("/driver", { api: { ...base, getCurrentTrip: async () => null } });
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: { ...base, getCurrentTrip: async () => null },
+		});
 		expect(await screen.findByText("No trip assigned today.")).toBeTruthy();
 	});
 
 	it("/shipper without a shipperId says the account isn't linked", async () => {
-		renderAt("/shipper", { session: { ...demoSession, shipperId: undefined } });
+		renderAt("/shipper", {
+			session: { ...demoShipperSession, shipperId: undefined },
+		});
 		expect(
 			await screen.findByText("Your account isn't linked to a shipper."),
 		).toBeTruthy();
 	});
 
-	it("a failing trips panel stays contained on /dispatch", async () => {
-		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
-		renderAt("/dispatch", {
-			api: {
-				...base,
-				listTrips: async () => {
-					throw new Error("Trips are unavailable");
-				},
-			},
-		});
-		const message = await screen.findByText("Trips are unavailable");
-		const section = message.closest("section");
-		expect(section).not.toBeNull();
-		expect(section).toHaveTextContent("Return trips today");
-		expect(section?.querySelector("button")?.textContent).toBe("Try again");
-		expect(screen.getByRole("heading", { name: "Dispatch" })).toBeTruthy();
-		expect(screen.getByText("Corridor map")).toBeTruthy();
+	it("a shipper opening /driver is told it is for drivers", async () => {
+		renderAt("/driver", { session: demoShipperSession });
+		expect(await screen.findByText("This page is for drivers.")).toBeTruthy();
+		expect(screen.getByText("You're signed in as a shipper.")).toBeTruthy();
+		expect(
+			screen
+				.getByRole("link", { name: "Go to your page" })
+				.getAttribute("href"),
+		).toBe("/shipper");
+		expect(screen.queryByText("T-112")).toBeNull();
 	});
 
-	it("retrying a failed trips panel loads the trips", async () => {
-		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
-		let fail = true;
-		renderAt("/dispatch", {
-			api: {
-				...base,
-				listTrips: async () => {
-					if (fail) throw new Error("Trips are unavailable");
-					return base.listTrips();
-				},
-			},
-		});
-		await screen.findByText("Trips are unavailable");
-		fail = false;
-		fireEvent.click(screen.getByText("Try again"));
-		flush();
+	it("a driver opening /shipper is told it is for shippers", async () => {
+		renderAt("/shipper", { session: demoDriverSession });
+		expect(await screen.findByText("This page is for shippers.")).toBeTruthy();
+		expect(screen.getByText("You're signed in as a driver.")).toBeTruthy();
 		expect(
-			await screen.findByRole("rowheader", { name: "T-107" }),
+			screen
+				.getByRole("link", { name: "Go to your page" })
+				.getAttribute("href"),
+		).toBe("/driver");
+		expect(screen.queryByRole("log")).toBeNull();
+	});
+
+	it("/dispatch is a page not found", async () => {
+		renderAt("/dispatch");
+		expect(await screen.findByText("Page Not Found")).toBeTruthy();
+	});
+});
+
+describe("redirects", () => {
+	it("/ signed out goes to sign-in", async () => {
+		renderAt("/", { session: null });
+		expect(
+			await screen.findByRole("button", { name: "Continue with Google" }),
 		).toBeTruthy();
+	});
+
+	it("/ with no role goes to welcome", async () => {
+		renderAt("/", { session: newGoogleUserSession });
+		expect(await screen.findByText("Welcome, New user")).toBeTruthy();
+	});
+
+	it("/ goes to the shipper page for a shipper", async () => {
+		renderAt("/", { session: demoShipperSession });
+		expect(await screen.findByRole("log")).toBeTruthy();
+	});
+
+	it("/ goes to the driver page for a driver", async () => {
+		renderAt("/", { session: demoDriverSession });
+		expect(await screen.findByText("T-112")).toBeTruthy();
+	});
+
+	it("/driver signed out signs in and comes back", async () => {
+		renderAt("/driver", { session: null, googleSession: demoDriverSession });
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Continue with Google" }),
+		);
+		expect(await screen.findByText("T-112")).toBeTruthy();
+	});
+
+	it("/driver signed out, then signing in as a shipper, ends on /shipper", async () => {
+		renderAt("/driver", { session: null, googleSession: demoShipperSession });
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Continue with Google" }),
+		);
+		expect(await screen.findByRole("log")).toBeTruthy();
+		expect(screen.queryByText("This page is for drivers.")).toBeNull();
+	});
+
+	it("/shipper with no role goes to welcome, then back to /shipper", async () => {
+		renderAt("/shipper", { session: newGoogleUserSession });
+		expect(await screen.findByText("Welcome, New user")).toBeTruthy();
+		fireEvent.click(screen.getByRole("radio", { name: /Shipper/ }));
+		flush();
+		const next = screen.getByRole("button", {
+			name: "Continue",
+		}) as HTMLButtonElement;
+		await waitFor(() => expect(next.disabled).toBe(false));
+		fireEvent.click(next);
+		expect(await screen.findByRole("log")).toBeTruthy();
 	});
 });
 
@@ -193,7 +217,10 @@ describe("sign-in routes", () => {
 	});
 
 	it("/login?next=/driver goes to the driver page after sign-in", async () => {
-		renderAt("/login?next=/driver", { session: null });
+		renderAt("/login?next=/driver", {
+			session: null,
+			googleSession: demoDriverSession,
+		});
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Continue with Google" }),
 		);
@@ -201,15 +228,18 @@ describe("sign-in routes", () => {
 	});
 
 	it("/login ignores an off-site next", async () => {
-		renderAt("/login?next=//evil.com", { session: null });
+		renderAt("/login?next=//evil.com", {
+			session: null,
+			googleSession: demoShipperSession,
+		});
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Continue with Google" }),
 		);
-		expect(await screen.findByText("Open dispatcher")).toBeTruthy();
+		expect(await screen.findByRole("log")).toBeTruthy();
 	});
 
 	it("/login redirects a signed-in user", async () => {
-		renderAt("/login?next=/driver");
+		renderAt("/login?next=/driver", { session: demoDriverSession });
 		expect(await screen.findByText("T-112")).toBeTruthy();
 		expect(
 			screen.queryByRole("button", { name: "Continue with Google" }),
@@ -248,33 +278,27 @@ describe("sign-in routes", () => {
 	});
 
 	it("/auth/callback with a session goes to next", async () => {
-		renderAt("/auth/callback?next=%2Fdriver");
+		renderAt("/auth/callback?next=%2Fdriver", { session: demoDriverSession });
 		expect(await screen.findByText("T-112")).toBeTruthy();
 	});
 
-	it("/welcome: Continue needs a choice, then Driver lands on /driver (the mock leaves it unlinked)", async () => {
+	it("/welcome: Continue needs a choice, then Driver lands on /driver, linked to the fixture driver", async () => {
 		renderAt("/welcome", { session: newGoogleUserSession });
 		const next = (await screen.findByRole("button", {
 			name: "Continue",
 		})) as HTMLButtonElement;
 		expect(next.disabled).toBe(true);
-		expect(
-			screen.getByText(
-				"You can choose once. Dispatchers are added by an admin.",
-			),
-		).toBeTruthy();
+		expect(screen.getByText("You can choose once.")).toBeTruthy();
 		fireEvent.click(screen.getByRole("radio", { name: /Driver/ }));
 		flush();
 		await waitFor(() => expect(next.disabled).toBe(false));
 		fireEvent.click(next);
-		expect(
-			await screen.findByText("Your account isn't linked to a driver."),
-		).toBeTruthy();
+		expect(await screen.findByText("T-112")).toBeTruthy();
 	});
 
-	it("/welcome redirects a user who already has roles", async () => {
+	it("/welcome redirects a user who already has a role", async () => {
 		renderAt("/welcome");
-		expect(await screen.findByText("Open dispatcher")).toBeTruthy();
+		expect(await screen.findByRole("log")).toBeTruthy();
 	});
 
 	it("/welcome signed out goes to sign-in", async () => {
@@ -297,14 +321,9 @@ describe("sign-in routes", () => {
 
 describe("reactivity diagnostics", () => {
 	const cases: [string, () => Promise<unknown>, (Session | null)?][] = [
-		["/", () => screen.findByText("Open dispatcher")],
-		["/dispatch", () => screen.findByRole("rowheader", { name: "T-107" })],
-		["/dispatch/bookings", () => screen.findByText("Coming soon")],
-		["/dispatch/trips", () => screen.findByText("Coming soon")],
-		["/dispatch/feeder-runs", () => screen.findByText("Coming soon")],
-		["/dispatch/billing", () => screen.findByText("Coming soon")],
+		["/", () => screen.findByRole("log")],
 		["/shipper", () => screen.findByRole("log")],
-		["/driver", () => screen.findByText("T-112")],
+		["/driver", () => screen.findByText("T-112"), demoDriverSession],
 		["/login", () => screen.findByText("Sign in to Waypoint"), null],
 		[
 			"/welcome",
@@ -318,6 +337,17 @@ describe("reactivity diagnostics", () => {
 		],
 		["/no/such/page", () => screen.findByText("Page Not Found")],
 	];
+	it("/driver as a shipper emits none", async () => {
+		const { artifact } = await captureArtifact(
+			async () => {
+				renderAt("/driver", { session: demoShipperSession });
+				await screen.findByText("This page is for drivers.");
+			},
+			{ scenario: "/driver as a shipper" },
+		);
+		expectNoDiagnostics(artifact, { allow: ["FALLBACK_FLASH"] });
+	});
+
 	it.each(cases)("%s emits none", async (url, ready, session) => {
 		const { artifact } = await captureArtifact(
 			async () => {

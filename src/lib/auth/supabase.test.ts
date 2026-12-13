@@ -124,7 +124,7 @@ describe("toSession", () => {
 			email: "taro.yamada@example.com",
 			avatarUrl: "https://a/x.png",
 			org: "Yamada Farm",
-			roles: ["driver"],
+			role: "driver",
 			driverId: "D-02",
 		});
 	});
@@ -132,10 +132,24 @@ describe("toSession", () => {
 	it("handles missing rows and omits null links", () => {
 		const s = toSession(makeUser(), null, null);
 		expect(s.org).toBe("");
-		expect(s.roles).toEqual([]);
+		expect(s.role).toBeNull();
 		expect("driverId" in s).toBe(false);
 		expect("shipperId" in s).toBe(false);
 		expect("avatarUrl" in s).toBe(false);
+	});
+
+	it("ignores 'dispatcher' and takes the first driver or shipper entry", () => {
+		const row = (roles: ("dispatcher" | "driver" | "shipper")[]) => ({
+			roles,
+			driver_id: null,
+			shipper_id: null,
+		});
+		expect(toSession(makeUser(), null, row(["dispatcher"])).role).toBeNull();
+		expect(
+			toSession(makeUser(), null, row(["dispatcher", "shipper", "driver"]))
+				.role,
+		).toBe("shipper");
+		expect(toSession(makeUser(), null, row([])).role).toBeNull();
 	});
 
 	it("falls back for an empty display name", () => {
@@ -180,7 +194,7 @@ describe("session()", () => {
 			userId: "u1",
 			displayName: "Taro",
 			org: "Farm",
-			roles: ["shipper"],
+			role: "shipper",
 			shipperId: "S-09",
 		});
 	});

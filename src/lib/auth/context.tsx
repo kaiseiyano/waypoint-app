@@ -55,8 +55,14 @@ export function useAuth(): AuthClient {
 	return useAuthValue().client;
 }
 
+/** The current session's role, or null (signed out, or not chosen yet). */
+export function useRole(): () => Role | null {
+	const session = useSession();
+	return createMemo(() => session()?.role ?? null);
+}
+
 /** True when the current session has the role. */
 export function useHasRole(role: () => Role): () => boolean {
 	const session = useSession();
-	return createMemo(() => session()?.roles.includes(role()) ?? false);
+	return createMemo(() => session()?.role === role());
 }

@@ -47,42 +47,6 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
-      path: "/dispatch";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch"), Extract<"default", keyof typeof import("./src/routes/dispatch")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/billing";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/billing"), Extract<"default", keyof typeof import("./src/routes/dispatch/billing")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/bookings";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/bookings"), Extract<"default", keyof typeof import("./src/routes/dispatch/bookings")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/feeder-runs";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/feeder-runs"), Extract<"default", keyof typeof import("./src/routes/dispatch/feeder-runs")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/index"), Extract<"default", keyof typeof import("./src/routes/dispatch/index")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/trips";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/trips"), Extract<"default", keyof typeof import("./src/routes/dispatch/trips")>>>;
-      $$route?: undefined;
-    },
-    {
       path: "/driver";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/driver"), Extract<"default", keyof typeof import("./src/routes/driver")>>>;
@@ -194,55 +158,6 @@ declare module "virtual:file-routes" {
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/welcome"), Extract<"default", keyof typeof import("./src/routes/welcome")>>>;
       $$route?: undefined;
       children?: undefined;
-    },
-    {
-      path: "/dispatch";
-      id: "/dispatch";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch"), Extract<"default", keyof typeof import("./src/routes/dispatch")>>>;
-      $$route?: undefined;
-      children: readonly [
-        {
-          path: "/";
-          id: "/";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/index"), Extract<"default", keyof typeof import("./src/routes/dispatch/index")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/trips";
-          id: "/trips";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/trips"), Extract<"default", keyof typeof import("./src/routes/dispatch/trips")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/billing";
-          id: "/billing";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/billing"), Extract<"default", keyof typeof import("./src/routes/dispatch/billing")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/bookings";
-          id: "/bookings";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/bookings"), Extract<"default", keyof typeof import("./src/routes/dispatch/bookings")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/feeder-runs";
-          id: "/feeder-runs";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/feeder-runs"), Extract<"default", keyof typeof import("./src/routes/dispatch/feeder-runs")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        }
-      ];
     },
     {
       path: "/auth/callback";

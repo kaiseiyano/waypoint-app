@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/lib/supabase";
 import { createAuthClient } from ".";
-import { demoSession } from "./mock";
 
 describe("createAuthClient", () => {
 	it("uses the Supabase client when one is given", async () => {
@@ -20,9 +19,9 @@ describe("createAuthClient", () => {
 		expect(getSession).toHaveBeenCalled();
 	});
 
-	it("falls back to the demo mock without a client", async () => {
+	it("falls back to a signed-out mock without a client", async () => {
 		vi.spyOn(console, "info").mockImplementation(() => {});
 		const auth = createAuthClient(null);
-		expect(await auth.session()).toEqual(demoSession);
+		expect(await auth.session()).toBeNull();
 	});
 });

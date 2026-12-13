@@ -22,10 +22,7 @@ export type IsoDateTime = string;
 /** [lng, lat] */
 export type LngLat = [number, number];
 
-export type Role = "dispatcher" | "shipper" | "driver";
-
-/** The roles a user may choose for themselves. Dispatcher is only granted by an admin. */
-export type SelfServiceRole = Exclude<Role, "dispatcher">;
+export type Role = "driver" | "shipper";
 
 export interface Session {
 	userId: UserId;
@@ -36,8 +33,8 @@ export interface Session {
 	avatarUrl?: string;
 	/** Carrier or farm name. */
 	org: string;
-	/** May be empty: a signed-in user who has not chosen a role yet. */
-	roles: Role[];
+	/** The account's one role; null for a signed-in user who has not chosen yet. */
+	role: Role | null;
 	driverId?: DriverId;
 	shipperId?: ShipperId;
 }

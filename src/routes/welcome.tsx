@@ -9,13 +9,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { isAuthError, useAuth, useSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/constants";
-import type { SelfServiceRole } from "@/lib/domain";
+import type { Role } from "@/lib/domain";
 import { loginPath, postSignInPath } from "@/lib/landing";
 import { paths } from "@/router";
 
-const choices: { role: SelfServiceRole; title: string; text: string }[] = [
-	{ role: "shipper", title: "Shipper", text: "Book loads by chat." },
-	{ role: "driver", title: "Driver", text: "See your stops and pickup times." },
+const choices: { role: Role; title: string; text: string }[] = [
+	{ role: "shipper", title: "Shipper", text: "Book loads with a simple form." },
+	{ role: "driver", title: "Driver", text: "See your route and schedule." },
 ];
 
 export default function Welcome() {
@@ -23,7 +23,7 @@ export default function Welcome() {
 	const session = useSession();
 	const navigate = useNavigate();
 	const [search] = useSearchParams<{ next?: string }>();
-	const [role, setRole] = createSignal<SelfServiceRole | null>(null);
+	const [role, setRole] = createSignal<Role | null>(null);
 	const [pending, setPending] = createSignal(false);
 	const [error, setError] = createSignal<string | null>(null);
 
@@ -31,7 +31,7 @@ export default function Welcome() {
 	const redirect = createMemo(() => {
 		const s = session();
 		if (!s) return loginPath(search.next ?? paths.welcome());
-		return s.roles.length > 0 ? postSignInPath(s, search.next) : null;
+		return s.role ? postSignInPath(s, search.next) : null;
 	});
 	createEffect(redirect, (path) => {
 		if (path) navigate(path, { replace: true });
@@ -92,7 +92,7 @@ export default function Welcome() {
 				<RadioGroup
 					aria-label="How will you use Waypoint?"
 					value={role() ?? ""}
-					onValueChange={(v) => setRole(v as SelfServiceRole | null)}
+					onValueChange={(v) => setRole(v as Role | null)}
 					disabled={pending()}
 				>
 					<For each={choices}>
@@ -122,9 +122,7 @@ export default function Welcome() {
 					{pending() ? "Saving…" : "Continue"}
 				</Button>
 				<FormError message={error()} />
-				<p class="text-sm text-muted-foreground">
-					You can choose once. Dispatchers are added by an admin.
-				</p>
+				<p class="text-sm text-muted-foreground">You can choose once.</p>
 			</AuthCard>
 		</Show>
 	);

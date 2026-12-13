@@ -1,4 +1,4 @@
-import type { ProfilePatch, SelfServiceRole, Session } from "@/lib/domain";
+import type { ProfilePatch, Role, Session } from "@/lib/domain";
 
 /**
  * Auth contract. Supabase (onAuthStateChange) and Firebase (onAuthStateChanged) both fit it.
@@ -10,7 +10,7 @@ import type { ProfilePatch, SelfServiceRole, Session } from "@/lib/domain";
  * Failures reject with `AuthError` (see `./errors`); its `message` is plain language.
  */
 export interface AuthClient {
-	/** The signed-in user's session, or null when signed out. `roles` is empty until a role is chosen. */
+	/** The signed-in user's session, or null when signed out. `role` is null until one is chosen. */
 	session(): Promise<Session | null>;
 	/** Calls back whenever the session may have changed; returns an unsubscribe function. */
 	onChange(callback: () => void): () => void;
@@ -21,10 +21,10 @@ export interface AuthClient {
 	 */
 	signInWithGoogle(next?: string): Promise<void>;
 	/**
-	 * Chooses the role, once, for a signed-in user with no roles. Rejects with `AuthError`
+	 * Chooses the account's one role, once, for a signed-in user whose `role` is null. Rejects with `AuthError`
 	 * codes `not_signed_in`, `role_already_chosen` or `invalid_role`.
 	 */
-	chooseRole(role: SelfServiceRole): Promise<void>;
+	chooseRole(role: Role): Promise<void>;
 	/** Updates the signed-in user's display name and/or org. Rejects with `not_signed_in`. */
 	updateProfile(patch: ProfilePatch): Promise<void>;
 	signOut(): Promise<void>;

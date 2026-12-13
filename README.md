@@ -1,12 +1,11 @@
 # Waypoint
 
-Waypoint fills the empty return trips of trucks with small rural loads. It has three users:
+Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
-- **Dispatcher:** a desktop console for trips, match proposals and approving them.
-- **Shipper:** books a load by chat.
-- **Driver:** sees a stop list and pickup times.
+- **Driver:** a map and a schedule (coming). Today: the current trip and stop list.
+- **Shipper:** books loads with a form (coming). Today: a chat log of mock messages.
 
-This is a hackathon prototype. All data is simulated. There is no backend and no real sign-in yet.
+This is a hackathon prototype. All data is simulated. There is no backend yet. Sign-in is Google through Supabase, or a mock when Supabase is not configured.
 
 Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra style), Vitest, oxlint and Prettier. Bun is the package manager. Solid 2.0 differs a lot from Solid 1.x and React: read [`AGENTS.md`](AGENTS.md) before you write components.
 
@@ -46,22 +45,17 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL                     | `paths` call                      | Shows today                                                                  |
-| ----------------------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| `/`                     | `paths()`                         | Demo launcher with three cards. Becomes the sign-in page later.              |
-| `/dispatch`             | `paths.dispatch()`                | Trips table (mock data). Placeholders for summary figures, map, proposals.   |
-| `/dispatch/bookings`    | `paths.dispatch.bookings()`       | "Not designed yet" page                                                      |
-| `/dispatch/trips`       | `paths.dispatch.trips()`          | "Not designed yet" page                                                      |
-| `/dispatch/feeder-runs` | `paths.dispatch["feeder-runs"]()` | "Not designed yet" page                                                      |
-| `/dispatch/billing`     | `paths.dispatch.billing()`        | "Not designed yet" page                                                      |
-| `/shipper`              | `paths.shipper()`                 | The shipper's chat log (mock messages). Placeholder for the composer.        |
-| `/driver`               | `paths.driver()`                  | The driver's current trip and stop list. Placeholders for updates, actions.  |
-| `/login`                | `paths.login()`                   | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
-| `/auth/callback`        | `paths.auth.callback()`           | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
-| `/welcome`              | `paths.welcome()`                 | One-time shipper/driver choice for a user with no role yet.                  |
-| anything else           | (catch-all `[...404].tsx`)        | "Page Not Found"                                                             |
+| URL              | `paths` call               | Shows today                                                                  |
+| ---------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.     |
+| `/shipper`       | `paths.shipper()`          | The shipper's chat log (mock messages). Placeholder for the composer.        |
+| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.  |
+| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
+| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
+| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                  |
+| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                             |
 
-Each area (`/dispatch`, `/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session, the user sees "You don't have access to this view". The dispatcher nav lives in `src/lib/nav.ts`.
+Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list, which no area uses today.
 
 ## Project layout
 
@@ -82,7 +76,6 @@ src/
     constants.ts     App name, page titles; shared prices, caps and rates go here
     format.ts        formatYen, formatTimeJst, formatPercent
     view.ts          Display text and badge variants (status labels, route label, load ratio)
-    nav.ts           Dispatcher navigation items
     utils.ts         cn() class merger
     api/             Data seam: WaypointApi interface, mock, fixtures, context
     auth/            Auth seam: AuthClient interface, mock, context, hooks
@@ -113,10 +106,11 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 ### Auth
 
 - `AuthClient` ([`src/lib/auth/types.ts`](src/lib/auth/types.ts)) has six members: `session()`, `onChange(callback)`, `signInWithGoogle(next?)`, `chooseRole(role)`, `updateProfile(patch)` and `signOut()`. Every successful mutation fires `onChange`, and `AuthProvider` reloads the session, so callers never refresh by hand.
-- `createAuthClient()` in `src/lib/auth/index.ts` is the one line to change. Today it returns `createMockAuth()`, a demo session with all three roles.
-- Views read the session with `useSession()` and `useHasRole()`. Pages take the driver's and shipper's ids from the session (`driverId`, `shipperId`), never hard-coded.
-- `RequireRole` is where a redirect to the sign-in page goes (see the comment in its fallback).
-- Sign-in is Google only. A new user has `roles: []` and calls `chooseRole('shipper' | 'driver')` once; dispatcher is granted by an admin. `updateProfile` edits only display name and org.
+- `createAuthClient()` in `src/lib/auth/index.ts` is the one line to change. Today, without Supabase env vars, it returns `createMockAuth()`.
+- Each account has one role (`Session.role`: `"driver"`, `"shipper"` or `null` until chosen). It is chosen once on `/welcome`. The database still stores a `roles` array on `user_access` (schema under redesign, see [`supabase/AUTH_CONTRACT.md`](supabase/AUTH_CONTRACT.md)); `toSession` uses its first driver or shipper entry and ignores anything else, such as a leftover `dispatcher`.
+- Views read the session with `useSession()`, `useRole()` and `useHasRole()`. Pages take the driver's and shipper's ids from the session (`driverId`, `shipperId`), never hard-coded.
+- `RequireRole` redirects (replace) a signed-out user to `/login?next=<this page>` and a user with no role to `/welcome?next=<this page>`. The other role sees "This page is for drivers." (or shippers) and a link home. Children render only when the role matches.
+- Sign-in is Google only. A new user has `role: null` and calls `chooseRole('shipper' | 'driver')` once. `updateProfile` edits only display name and org.
 - Failures reject with `AuthError` (`src/lib/auth/errors.ts`) and a `code`. Its `message` is plain language, safe to show as is. Test with `isAuthError`.
 - `safeNextPath` (`src/lib/auth/next.ts`) turns a `?next=` value into a same-site path, or `/`. Pass every redirect target through it to avoid open redirects.
 
@@ -124,7 +118,7 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 
 ### Supabase auth
 
-- `createAuthClient()` in `src/lib/auth/index.ts` is the switch. On the server (prerender) it returns a signed-out mock, so the static shell never shows the demo user. In the browser it returns `createSupabaseAuth(getSupabase())` when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set, and `createMockAuth()` (with a dev-only console note) when they are not. Tests pass a fake client, or `null` for the mock.
+- `createAuthClient()` in `src/lib/auth/index.ts` is the switch. On the server (prerender) it returns a signed-out mock, so the static shell never shows the demo user. In the browser it returns `createSupabaseAuth(getSupabase())` when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set, and `createMockAuth(undefined, { storage: sessionStorage })` (with a dev-only console note) when they are not. Tests pass a fake client, or `null` for the mock.
 - `session()` uses `supabase.auth.getSession()`, which reads local storage and waits for the client's own init, including the PKCE `?code=` exchange. It does not re-verify the token on the server, which is fine for UI because row level security guards the data. It then reads the user's `profiles` and `user_access` rows and maps them to a `Session` (`toSession`).
 - `onChange` forwards `onAuthStateChange`, filtered: `INITIAL_SESSION` and `TOKEN_REFRESHED` are ignored, `SIGNED_IN` only counts when the user id changed (supabase-js re-emits it for the same user, for example on tab focus), and `SIGNED_OUT` and `USER_UPDATED` always count. Notifications go out on `setTimeout(0)` because calling Supabase inside the callback deadlocks. `chooseRole` and `updateProfile` notify themselves, since no auth event fires for them.
 - Google sign-in redirects to `<origin>/auth/callback?next=<safe path>` (`AUTH_CALLBACK_PATH`), with `prompt=select_account`. The callback page reads `next`, passes it through `safeNextPath` and navigates there.
@@ -132,11 +126,15 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 - Tests blank both env vars in `vite.config.ts`, so a real `.env` never leaks in.
 - `createSupabaseApi()` for `WaypointApi` is still to come. Firebase would fit the same `AuthClient` interface.
 
+### Mock auth demo
+
+Without Supabase the mock starts signed out, so the demo goes login, welcome, pick a role. "Continue with Google" signs in as `newGoogleUserSession` (no role). `chooseRole` also links the fixture id (driver `D-01`, shipper `S-01`; the `roleLinks` option changes them), so the area pages show data. The `storage` option saves the session under one key and restores it, so a reload keeps you signed in. `demoShipperSession` and `demoDriverSession` are ready-made sessions for tests.
+
 ### Testing with fakes
 
 `AppProviders` takes optional `api` and `auth` props, so tests pass fakes and nothing else changes. Examples:
 
-- `src/routes.test.tsx` renders the routes with `createMockApi(defaultFixtures, { latencyMs: 0 })` and `createMockAuth(demoSession, { latencyMs: 0 })`.
+- `src/routes.test.tsx` renders the routes with `createMockApi(defaultFixtures, { latencyMs: 0 })` and `createMockAuth(demoShipperSession, { latencyMs: 0 })`.
 - `src/components/AppProviders.test.tsx` tests the wiring.
 - `src/lib/data/data.test.tsx` gives the data hooks a hand-written `fakeApi` through `ApiProvider`.
 
@@ -150,7 +148,7 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 - **No hard-coded numbers in components.** Prices, caps and rates go in `src/lib/constants.ts`. Display text (status labels and similar) comes from `src/lib/view.ts`.
 - **Deterministic lists.** Sort stably and break ties by id, so the demo looks the same every run.
 - **Simulated data only.** Show a driver's location only while they are on shift.
-- **Each data panel gets its own** `<Errored>` and `<Loading>` (see `src/routes/dispatch/index.tsx`), so one failure does not blank the page. Error text is plain language.
+- **Each data panel gets its own** `<Errored>` and `<Loading>` (as in `src/routes/driver/index.tsx`), so one failure does not blank the page. Error text is plain language.
 - **Solid 2.0, not React and not Solid 1.x.** Don't destructure props, `createEffect` takes two functions, stores are written through the draft. Details are in [`AGENTS.md`](AGENTS.md) and `node_modules/solid-js/CHEATSHEET.md`.
 
 ## Styling
@@ -188,7 +186,6 @@ Never run `solidui-cli init`: it would overwrite the theme. Installed so far: al
 - Approve and confirm
 - Live updates between views
 - A real backend
-- Sign-in
 
 ## Deployment
 
