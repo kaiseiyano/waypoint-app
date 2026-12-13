@@ -129,6 +129,8 @@ To add a backend:
 2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
 3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
 
+What bookings need from the database (fields, server-set values, errors and RLS rules) is in [`supabase/BOOKING_CONTRACT.md`](supabase/BOOKING_CONTRACT.md), for the backend schema.
+
 `createBooking` is the first mutation, wrapped by `useCreateBooking` as a Solid 2.0 `action`. It rejects with `ApiError` (`src/lib/api/errors.ts`), whose plain-language `message` is shown as is. Further mutations (snow mode, send message) are added together with their features, the same way.
 
 ### Auth
