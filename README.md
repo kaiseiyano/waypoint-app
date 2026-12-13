@@ -109,11 +109,13 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 
 ### Auth
 
-- `AuthClient` ([`src/lib/auth/types.ts`](src/lib/auth/types.ts)) has three members: `session()`, `onChange(callback)` and `signOut()`. `AuthProvider` reloads the session whenever `onChange` fires.
+- `AuthClient` ([`src/lib/auth/types.ts`](src/lib/auth/types.ts)) has six members: `session()`, `onChange(callback)`, `signInWithGoogle(next?)`, `chooseRole(role)`, `updateProfile(patch)` and `signOut()`. Every successful mutation fires `onChange`, and `AuthProvider` reloads the session, so callers never refresh by hand.
 - `createAuthClient()` in `src/lib/auth/index.ts` is the one line to change. Today it returns `createMockAuth()`, a demo session with all three roles.
 - Views read the session with `useSession()` and `useHasRole()`. Pages take the driver's and shipper's ids from the session (`driverId`, `shipperId`), never hard-coded.
 - `RequireRole` is where a redirect to the sign-in page goes (see the comment in its fallback).
-- `signIn` is deliberately not in the interface. Sign-in methods depend on the provider, so it arrives with the sign-in page.
+- Sign-in is Google only. A new user has `roles: []` and calls `chooseRole('shipper' | 'driver')` once; dispatcher is granted by an admin. `updateProfile` edits only display name and org.
+- Failures reject with `AuthError` (`src/lib/auth/errors.ts`) and a `code`. Its `message` is plain language, safe to show as is. Test with `isAuthError`.
+- `safeNextPath` (`src/lib/auth/next.ts`) turns a `?next=` value into a same-site path, or `/`. Pass every redirect target through it to avoid open redirects.
 
 `AppProviders` puts auth outside the API on purpose. A real API needs the signed-in user's token.
 

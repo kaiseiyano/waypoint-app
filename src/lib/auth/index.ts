@@ -7,4 +7,7 @@ export function createAuthClient(): AuthClient {
 }
 
 export type { AuthClient } from "./types";
+export type { AuthErrorCode } from "./errors";
+export { AuthError, isAuthError } from "./errors";
+export { safeNextPath } from "./next";
 export { AuthProvider, useAuth, useHasRole, useSession } from "./context";

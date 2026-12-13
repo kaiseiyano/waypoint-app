@@ -24,14 +24,28 @@ export type LngLat = [number, number];
 
 export type Role = "dispatcher" | "shipper" | "driver";
 
+/** The roles a user may choose for themselves. Dispatcher is only granted by an admin. */
+export type SelfServiceRole = Exclude<Role, "dispatcher">;
+
 export interface Session {
 	userId: UserId;
 	displayName: string;
+	/** From the Google account. */
+	email?: string;
+	/** From the Google account. */
+	avatarUrl?: string;
 	/** Carrier or farm name. */
 	org: string;
+	/** May be empty: a signed-in user who has not chosen a role yet. */
 	roles: Role[];
 	driverId?: DriverId;
 	shipperId?: ShipperId;
+}
+
+/** The fields a user may edit on their own profile. */
+export interface ProfilePatch {
+	displayName?: string;
+	org?: string;
 }
 
 export interface Place {
