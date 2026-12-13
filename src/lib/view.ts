@@ -1,14 +1,16 @@
 // Pure view-model helpers, so components hold no logic.
 import type { BadgeProps } from "@/components/ui/badge";
+import { isApiError } from "./api/errors";
 import type {
-	Booking,
 	BookingStatus,
+	DeliveryMethod,
+	Dimensions,
+	Place,
 	Role,
-	Trip,
-	TripStatus,
-	TripUpdate,
 	TruckType,
 } from "./domain";
+
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
 /** Load as a 0..1 ratio; 0 when capacity is not positive. */
 export function loadRatio(
@@ -18,15 +20,12 @@ export function loadRatio(
 	return capacityPallets > 0 ? loadPallets / capacityPallets : 0;
 }
 
-export function routeLabel(trip: Pick<Trip, "origin" | "destination">): string {
+/** "Kanazawa depot → Niigata market". */
+export function routeLabel(trip: {
+	origin: Pick<Place, "name">;
+	destination: Pick<Place, "name">;
+}): string {
 	return `${trip.origin.name} → ${trip.destination.name}`;
-}
-
-/** "Hakusan Farm → Kanazawa Market". */
-export function bookingRouteLabel(
-	booking: Pick<Booking, "pickup" | "dropoff">,
-): string {
-	return `${booking.pickup.name} → ${booking.dropoff.name}`;
 }
 
 /** "1 pallet", "1.5 pallets". */
@@ -34,17 +33,9 @@ export function palletsLabel(pallets: number): string {
 	return `${pallets} ${pallets === 1 ? "pallet" : "pallets"}`;
 }
 
-export function tripStatusLabel(status: TripStatus): string {
-	switch (status) {
-		case "en_route":
-			return "En route";
-		case "unmatched":
-			return "No match yet";
-		case "proposed":
-			return "Proposed";
-		case "approved":
-			return "Approved";
-	}
+/** "110 × 110 × 95 cm" (length × width × height). */
+export function dimensionsLabel(d: Dimensions): string {
+	return `${d.length} × ${d.width} × ${d.height} cm`;
 }
 
 export function truckTypeLabel(type: TruckType): string {
@@ -56,43 +47,64 @@ export function truckTypeLabel(type: TruckType): string {
 	}
 }
 
-export function tripStatusBadgeVariant(
-	status: TripStatus,
-): NonNullable<BadgeProps["variant"]> {
-	switch (status) {
-		case "en_route":
-			return "secondary";
-		case "unmatched":
-			return "outline";
-		case "proposed":
-			return "proposed";
-		case "approved":
-			return "approved";
-	}
-}
-
 export function bookingStatusLabel(status: BookingStatus): string {
 	switch (status) {
-		case "open":
-			return "Finding a truck";
-		case "matched":
-			return "Truck proposed";
-		case "confirmed":
-			return "Confirmed";
+		case "pending":
+			return "Planning";
+		case "scheduled":
+			return "Scheduled";
+		case "unassigned":
+			return "No truck yet";
 	}
 }
 
-export function bookingStatusBadgeVariant(
-	status: BookingStatus,
-): NonNullable<BadgeProps["variant"]> {
+export function bookingStatusBadgeVariant(status: BookingStatus): BadgeVariant {
 	switch (status) {
-		case "open":
+		case "pending":
 			return "outline";
-		case "matched":
-			return "proposed";
-		case "confirmed":
+		case "scheduled":
 			return "approved";
+		case "unassigned":
+			return "proposed";
 	}
+}
+
+export function deliveryMethodLabel(method: DeliveryMethod): string {
+	switch (method) {
+		case "conventional":
+			return "Direct";
+		case "waypoint":
+			return "Waypoint";
+	}
+}
+
+/** One plain sentence on what the method means, for a description under the badge. */
+export function deliveryMethodDescription(method: DeliveryMethod): string {
+	switch (method) {
+		case "conventional":
+			return "Straight from pick-up to delivery.";
+		case "waypoint":
+			return "Shares a truck that loads or unloads other cargo on the way.";
+	}
+}
+
+/** Waypoint gets the blue the map uses for waypoint stops; direct stays neutral. */
+export function deliveryMethodBadgeVariant(
+	method: DeliveryMethod,
+): BadgeVariant {
+	return method === "waypoint" ? "added" : "secondary";
+}
+
+/**
+ * What to tell the user about a failed API call. A 401 or 403 means the backend doesn't
+ * know this account (or not in this role); any other ApiError carries a plain message.
+ */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+	if (!isApiError(err)) return fallback;
+	if (err.status === 401)
+		return "Waypoint doesn't recognise your account yet. Ask the Waypoint team to set it up.";
+	if (err.status === 403) return "Your account's role can't do this.";
+	return err.message || fallback;
 }
 
 /** Display words for a role: "a shipper", "for drivers". */
@@ -115,23 +127,4 @@ export function initials(name: string): string {
 export function roleTitle(role: Role): string {
 	const word = roleLabel[role].singular;
 	return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
-/** "2 stops added by matching". Switches on `kind` so a new kind must be handled here. */
-export function tripUpdateTitle(update: TripUpdate): string {
-	switch (update.kind) {
-		case "stops_added": {
-			const n = update.stops.length;
-			return `${n} ${n === 1 ? "stop" : "stops"} added by matching`;
-		}
-		default: {
-			const unreachable: never = update.kind;
-			return unreachable;
-		}
-	}
-}
-
-/** "+28 min". */
-export function addedMinutesLabel(minutes: number): string {
-	return `+${minutes} min`;
 }

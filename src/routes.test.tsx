@@ -9,11 +9,16 @@ import { createRouter, memoryHistory } from "@solidjs/router";
 import { Errored, flush, Loading } from "solid-js";
 import { captureArtifact, expectNoDiagnostics } from "@solidjs/diagnostics";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "solid-sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthError } from "@/lib/auth/errors";
 import { AppProviders } from "@/components/AppProviders";
-import { defaultFixtures } from "@/lib/api/fixtures";
-import type { WaypointApi } from "@/lib/api";
+import {
+	conventionalSchedule,
+	defaultFixtures,
+	waypointSchedule,
+} from "@/lib/api/fixtures";
+import { callerFromSession, type WaypointApi } from "@/lib/api";
 import { createMockApi } from "@/lib/api/mock";
 import {
 	createMockAuth,
@@ -22,7 +27,7 @@ import {
 	newGoogleUserSession,
 } from "@/lib/auth/mock";
 import { PROFILE_NAME_MAX, PROFILE_ORG_MAX } from "@/lib/constants";
-import type { Session } from "@/lib/domain";
+import type { DriverSchedule, Session } from "@/lib/domain";
 import { Router as AppRouter } from "@/router";
 import { fake, resetFakeMaplibre } from "@/test/fake-maplibre";
 
@@ -37,6 +42,54 @@ vi.mock(
 	async () => (await import("@/test/fake-maplibre")).deckMapboxModule,
 );
 vi.mock("@/lib/map-layers", () => ({ buildTripLayers: () => [] }));
+
+/**
+ * The mock API as the app builds it without VITE_API_URL: the caller comes from the
+ * session. Planning is instant, and a held schedule request waits until the test ends.
+ */
+function mockApiFor(auth: { session: () => Promise<Session | null> }) {
+	return createMockApi(defaultFixtures, {
+		latencyMs: 0,
+		planningMs: 0,
+		longPollMs: 60_000,
+		caller: async () => callerFromSession(await auth.session()),
+	});
+}
+
+/** The demo driver's mock API with its schedule calls replaced. */
+function driverApi(getSchedule: WaypointApi["getSchedule"]): WaypointApi {
+	return {
+		...mockApiFor({ session: async () => demoDriverSession }),
+		getSchedule,
+	};
+}
+
+/**
+ * Answers each schedule request with the next of `answers` (after the first, 30 ms
+ * later, as a long-poll would), then holds until aborted.
+ */
+function scheduleAnswers(
+	...answers: DriverSchedule[]
+): WaypointApi["getSchedule"] {
+	let calls = 0;
+	return async (opts) => {
+		if (calls++ > 0) await new Promise((r) => setTimeout(r, 30));
+		const next = answers.shift();
+		if (next) return next;
+		return new Promise<never>((_, reject) =>
+			opts?.signal?.addEventListener(
+				"abort",
+				() => reject(opts.signal!.reason),
+				{
+					once: true,
+				},
+			),
+		);
+	};
+}
+
+const UNRECOGNISED =
+	"Waypoint doesn't recognise your account yet. Ask the Waypoint team to set it up.";
 
 // Same route tree as the app, but on an in-memory history.
 function renderAt(
@@ -55,15 +108,13 @@ function renderAt(
 		{ latencyMs: 0, googleSession: opts.googleSession },
 	);
 	opts.patchAuth?.(auth);
+	const api = opts.api ?? mockApiFor(auth);
 	const Router = createRouter({
 		...AppRouter.config,
 		history: memoryHistory(url),
 	});
 	render(() => (
-		<AppProviders
-			api={opts.api ?? createMockApi(defaultFixtures, { latencyMs: 0 })}
-			auth={auth}
-		>
+		<AppProviders api={api} auth={auth}>
 			<Toaster />
 			<Router>
 				{(props) => (
@@ -79,6 +130,11 @@ function renderAt(
 
 beforeEach(() => {
 	resetFakeMaplibre();
+});
+// Toasts live in solid-sonner's global state, and a new Toaster replays the active ones:
+// dismiss them so one test's toast never shows in the next.
+afterEach(() => {
+	toast.dismiss();
 });
 
 describe("routes", () => {
@@ -101,62 +157,47 @@ describe("routes", () => {
 		).toEqual([
 			["Your bookings", "/shipper"],
 			["Book a load", "/shipper/new"],
+			["Warehouses", "/shipper/warehouses"],
 		]);
 	});
 
-	it("/driver shows its label, the session and no nav", async () => {
+	it("/driver shows its label, the session and its nav", async () => {
 		renderAt("/driver", { session: demoDriverSession });
+		expect(
+			await screen.findByRole("heading", { name: "Your schedule" }),
+		).toBeTruthy();
 		expect(await screen.findByText("T-112")).toBeTruthy();
-		const stopsSection = await screen.findByRole("region", {
-			name: "Today's stops",
-		});
-		const items = within(stopsSection).getAllByRole("listitem");
-		expect(items).toHaveLength(5);
-		expect(items.map((i) => i.textContent?.[0])).toEqual([
-			"1",
-			"2",
-			"3",
-			"4",
-			"5",
-		]);
 		expect(screen.getByText("Driver")).toBeTruthy();
 		expect(
 			screen.getByRole("button", {
 				name: `Account menu, ${demoDriverSession.displayName}`,
 			}),
 		).toBeTruthy();
-		expect(screen.queryByRole("navigation")).toBeNull();
+		const nav = screen.getByRole("navigation", { name: "Driver" });
+		expect(
+			within(nav)
+				.getAllByRole("link")
+				.map((a) => [a.textContent, a.getAttribute("href")]),
+		).toEqual([
+			["Schedule", "/driver"],
+			["Truck & shifts", "/driver/profile"],
+		]);
 	});
 
-	it("/driver without a driverId says the account isn't linked", async () => {
+	it("/driver for an account the API doesn't know says so, with no map", async () => {
 		renderAt("/driver", {
 			session: { ...demoDriverSession, driverId: undefined },
 		});
-		expect(
-			await screen.findByText("Your account isn't linked to a driver."),
-		).toBeTruthy();
+		expect(await screen.findByText(UNRECOGNISED)).toBeTruthy();
 		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
 		expect(fake.instances).toHaveLength(0);
 	});
 
-	it("/driver with no current trip says none is assigned", async () => {
-		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
-		renderAt("/driver", {
-			session: demoDriverSession,
-			api: { ...base, getCurrentTrip: async () => null },
-		});
-		expect(await screen.findByText("No trip assigned today.")).toBeTruthy();
-		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
-		expect(fake.instances).toHaveLength(0);
-	});
-
-	it("/shipper without a shipperId says the account isn't linked", async () => {
+	it("/shipper for an account the API doesn't know says so", async () => {
 		renderAt("/shipper", {
 			session: { ...demoShipperSession, shipperId: undefined },
 		});
-		expect(
-			await screen.findByText("Your account isn't linked to a shipper."),
-		).toBeTruthy();
+		expect(await screen.findByText(UNRECOGNISED)).toBeTruthy();
 	});
 
 	it("a shipper opening /driver is told it is for drivers", async () => {
@@ -185,43 +226,45 @@ describe("routes", () => {
 });
 
 describe("driver page", () => {
-	const driverTrip = () => renderAt("/driver", { session: demoDriverSession });
+	it("shows the trip, the route map with its legend, and the stops", async () => {
+		renderAt("/driver", { session: demoDriverSession });
+		const summary = await screen.findByRole("region", { name: "Trip T-112" });
+		expect(summary).toHaveTextContent("Kanazawa depot → Niigata market");
+		expect(within(summary).getByText("Waypoint")).toBeTruthy();
+		expect(within(summary).getByText("Dry")).toBeTruthy();
 
-	it("shows the trip, the route map with its legend, the stops and the actions", async () => {
-		driverTrip();
-		expect(await screen.findByText("T-112")).toBeTruthy();
-
-		const route = await screen.findByRole("region", { name: "Route" });
+		const route = screen.getByRole("region", { name: "Route" });
 		const map = within(route).getByRole("region", { name: "Route map" });
 		const described = document.getElementById(
 			map.getAttribute("aria-describedby")!,
 		);
 		expect(described?.textContent).toBe(
-			"5 stops, Kanazawa depot to Niigata produce market, 2 added by matching.",
+			"4 stops, Kanazawa depot to Niigata market, 2 on the way.",
 		);
 		const legend = within(route).getByRole("list", { name: "Map key" });
-		expect(within(legend).getByText("Added by matching")).toBeTruthy();
+		expect(within(legend).getByText("Stop on the way")).toBeTruthy();
 
-		const stops = screen.getByRole("region", { name: "Today's stops" });
-		expect(
-			within(stops)
-				.getAllByRole("listitem")
-				.map((i) => i.textContent?.[0]),
-		).toEqual(["1", "2", "3", "4", "5"]);
-
-		expect(screen.getByRole("heading", { name: "Trip actions" })).toBeTruthy();
+		const stops = screen.getByRole("region", { name: "Stops" });
+		const items = Array.from(stops.querySelector("ol")!.children);
+		const names = [
+			"Kanazawa depot",
+			"Hakusan base",
+			"Nagaoka",
+			"Niigata market",
+		];
+		expect(items).toHaveLength(4);
+		items.forEach((item, i) => expect(item).toHaveTextContent(names[i]!));
 		await waitFor(() => expect(fake.instances).toHaveLength(1));
+		// No set-up prompt: the demo driver has a truck and shifts.
+		expect(screen.queryByText("Set up your truck and shifts")).toBeNull();
 	});
 
-	it("reads in the order summary, map, stops, actions, updates", async () => {
-		driverTrip();
-		await screen.findByRole("region", { name: "Route" });
+	it("reads in the order summary, map, stops", async () => {
+		renderAt("/driver", { session: demoDriverSession });
 		const nodes = [
-			screen.getByText("T-112"),
+			await screen.findByRole("region", { name: "Trip T-112" }),
 			screen.getByRole("region", { name: "Route" }),
-			screen.getByRole("region", { name: "Today's stops" }),
-			screen.getByRole("heading", { name: "Trip actions" }),
-			await screen.findByRole("region", { name: "Trip updates" }),
+			screen.getByRole("region", { name: "Stops" }),
 		];
 		for (let i = 0; i < nodes.length - 1; i++) {
 			expect(
@@ -231,73 +274,127 @@ describe("driver page", () => {
 		}
 	});
 
-	it("lists the trip updates", async () => {
-		driverTrip();
-		const updates = await screen.findByRole("region", { name: "Trip updates" });
-		await waitFor(() =>
-			expect(updates).toHaveTextContent("2 stops added by matching"),
-		);
-		expect(updates).toHaveTextContent("+28 min");
-		expect(updates).toHaveTextContent("Uozu");
-	});
-
-	it("keeps the trip, stops and actions when the updates fail to load", async () => {
-		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
+	it("asks a driver with no truck yet to set one up, and shows no trips", async () => {
 		renderAt("/driver", {
-			session: demoDriverSession,
-			api: {
-				...base,
-				listTripUpdates: async () => {
-					throw new Error("Updates are unavailable.");
-				},
-			},
+			session: { ...demoDriverSession, driverId: "D-09" },
 		});
-		const updates = await screen.findByRole("region", { name: "Trip updates" });
 		expect(
-			await within(updates).findByText("Updates are unavailable."),
+			await screen.findByRole("heading", {
+				name: "Set up your truck and shifts",
+			}),
 		).toBeTruthy();
-		expect(screen.getByText("T-112")).toBeTruthy();
 		expect(
-			await screen.findByRole("region", { name: "Today's stops" }),
-		).toBeTruthy();
-		expect(screen.getByRole("heading", { name: "Trip actions" })).toBeTruthy();
-		await waitFor(() => expect(fake.instances).toHaveLength(1));
-	});
-
-	it("starts the trip without remounting the map or the stops", async () => {
-		driverTrip();
-		await screen.findByRole("region", { name: "Route" });
-		await waitFor(() => expect(fake.instances).toHaveLength(1));
-		const stops = screen.getByRole("region", { name: "Today's stops" });
-		fireEvent.click(screen.getByRole("button", { name: "Start trip" }));
-		await waitFor(() =>
-			expect(
-				screen.getByRole("region", { name: "Trip actions" }),
-			).toHaveTextContent(/En route since \d\d:\d\d/),
-		);
-		expect(screen.queryByRole("button", { name: "Start trip" })).toBeNull();
-		expect(screen.getAllByText("En route").length).toBeGreaterThan(0);
-		expect(screen.getByRole("region", { name: "Today's stops" })).toBe(stops);
-		expect(within(stops).getAllByRole("listitem")).toHaveLength(5);
-		expect(fake.instances).toHaveLength(1);
-	});
-
-	it("shows the error state and no map when the stops fail to load", async () => {
-		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
-		renderAt("/driver", {
-			session: demoDriverSession,
-			api: {
-				...base,
-				listStops: async () => {
-					throw new Error("Stops are unavailable.");
-				},
-			},
-		});
-		expect(await screen.findByText("Stops are unavailable.")).toBeTruthy();
-		expect(screen.getByText("T-112")).toBeTruthy();
-		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
-		expect(screen.queryByRole("region", { name: "Today's stops" })).toBeNull();
+			screen.getByRole("link", { name: "Add your truck and shifts" }),
+		).toHaveAttribute("href", "/driver/profile");
+		expect(screen.getByText("No trips planned yet.")).toBeTruthy();
 		expect(fake.instances).toHaveLength(0);
+	});
+
+	it("lets the driver pick between trips", async () => {
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: driverApi(
+				scheduleAnswers({
+					revision: 9,
+					trips: [...waypointSchedule.trips, ...conventionalSchedule.trips],
+				}),
+			),
+		});
+		const picker = await screen.findByRole("navigation", { name: "Trips" });
+		const buttons = within(picker).getAllByRole("button");
+		expect(buttons.map((b) => b.textContent)).toEqual([
+			"T-112 · 15:00",
+			"T-107 · 14:00",
+		]);
+		expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
+		fireEvent.click(buttons[1]!);
+		flush();
+		expect(
+			await screen.findByRole("region", { name: "Trip T-107" }),
+		).toHaveTextContent("Direct");
+		expect(buttons[1]).toHaveAttribute("aria-pressed", "true");
+		expect(buttons[0]).toHaveAttribute("aria-pressed", "false");
+	});
+
+	it("shows a new revision as it arrives, with a toast", async () => {
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: driverApi(scheduleAnswers(conventionalSchedule, waypointSchedule)),
+		});
+		expect(await screen.findByText("Your schedule changed.")).toBeTruthy();
+		expect(screen.getByRole("region", { name: "Trip T-112" })).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "Trip T-107" })).toBeNull();
+	});
+
+	it("shows no toast for the first schedule", async () => {
+		renderAt("/driver", { session: demoDriverSession });
+		await screen.findByRole("region", { name: "Trip T-112" });
+		await new Promise((r) => setTimeout(r, 20));
+		expect(screen.queryByText("Your schedule changed.")).toBeNull();
+	});
+
+	it("shows the error state and no map when the schedule fails to load", async () => {
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: driverApi(async () => {
+				throw new Error("Schedule is unavailable.");
+			}),
+		});
+		expect(await screen.findByText("Schedule is unavailable.")).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
+		expect(fake.instances).toHaveLength(0);
+	});
+
+	it("/driver/profile saves a new driver's truck and shift, then shows the schedule", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-12T03:00:00Z")); // 12:00 JST
+		try {
+			renderAt("/driver/profile", {
+				session: { ...demoDriverSession, driverId: "D-09" },
+			});
+			const capacity = await screen.findByLabelText("Capacity in pallets");
+			fireEvent.click(screen.getByRole("radio", { name: /Chilled/ }));
+			fireEvent.input(capacity, { target: { value: "10" } });
+			flush();
+			fireEvent.input(screen.getByLabelText("Starts"), {
+				target: { value: "2026-12-12T13:00" },
+			});
+			fireEvent.input(screen.getByLabelText("Ends"), {
+				target: { value: "2026-12-12T21:00" },
+			});
+			fireEvent.change(screen.getByLabelText("Starts from"), {
+				target: { value: "kanazawa" },
+			});
+			flush();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Save truck and shifts" }),
+			);
+			expect(
+				await screen.findByRole("heading", { name: "Your schedule" }),
+			).toBeTruthy();
+			expect(await screen.findByText("Saved.")).toBeTruthy();
+			await waitFor(() =>
+				expect(screen.queryByText("Set up your truck and shifts")).toBeNull(),
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("/driver/profile shows the demo driver's saved truck", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-12T03:00:00Z"));
+		try {
+			renderAt("/driver/profile", { session: demoDriverSession });
+			expect(await screen.findByLabelText("Capacity in pallets")).toHaveValue(
+				"16",
+			);
+			expect(screen.getByRole("radio", { name: /Dry/ })).toBeChecked();
+			expect(screen.getByLabelText("Starts")).toHaveValue("2026-12-12T14:30");
+			expect(screen.getByLabelText("Starts from")).toHaveValue("kanazawa");
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 
@@ -310,13 +407,11 @@ describe("shipper bookings", () => {
 		renderAt("/shipper");
 		const rows = await screen.findAllByRole("listitem");
 		expect(rows.map((r) => /B-\d+/.exec(r.textContent ?? "")?.[0])).toEqual([
-			"B-0431",
 			"B-0467",
-			"B-0455",
+			"B-0317",
 		]);
-		expect(within(rows[0]!).getByText("Confirmed")).toBeTruthy();
-		expect(within(rows[1]!).getByText("Truck proposed")).toBeTruthy();
-		expect(within(rows[2]!).getByText("Finding a truck")).toBeTruthy();
+		expect(within(rows[0]!).getByText("Scheduled")).toBeTruthy();
+		expect(within(rows[1]!).getByText("No truck yet")).toBeTruthy();
 		expect(screen.queryByText("B-0412")).toBeNull();
 		expect(
 			screen
@@ -334,34 +429,29 @@ describe("shipper bookings", () => {
 				within(nav)
 					.getAllByRole("link")
 					.map((a) => a.getAttribute("aria-current")),
-			).toEqual([null, "page"]),
+			).toEqual([null, "page", null]),
 		);
 	});
 
-	it("/shipper/new shows the form with the places as options", async () => {
+	it("/shipper/new offers the shipper's warehouses and the known places", async () => {
 		renderAt("/shipper/new");
 		const pickup = (await screen.findByLabelText(
 			"Pick up from",
 		)) as HTMLSelectElement;
 		expect(screen.getByRole("heading", { name: "Book a load" })).toBeTruthy();
 		expect(
-			Array.from(pickup.options)
-				.slice(1)
-				.map((o) => o.textContent),
-		).toEqual(defaultFixtures.places.map((p) => p.name).sort());
+			Array.from(pickup.querySelectorAll("optgroup")).map((g) => [
+				g.label,
+				g.querySelectorAll("option").length,
+			]),
+		).toEqual([
+			["Your warehouses", 1],
+			["Other places", 8],
+		]);
 		// The nav is the way back: no second "Back" link.
 		expect(
 			screen.queryByRole("link", { name: "Back to your bookings" }),
 		).toBeNull();
-	});
-
-	it("/shipper/new without a shipperId says the account isn't linked", async () => {
-		renderAt("/shipper/new", {
-			session: { ...demoShipperSession, shipperId: undefined },
-		});
-		expect(
-			await screen.findByText("Your account isn't linked to a shipper."),
-		).toBeTruthy();
 	});
 
 	it("a driver opening /shipper/new is told it is for shippers", async () => {
@@ -370,7 +460,7 @@ describe("shipper bookings", () => {
 		expect(screen.queryByLabelText("What are you sending?")).toBeNull();
 	});
 
-	it("books a load, lands on the list with a toast and the new booking, no diagnostics", async () => {
+	it("books a load and lands on its page with a toast and the plan, no diagnostics", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
 		vi.setSystemTime(new Date("2026-12-12T03:00:00Z")); // 12:00 JST
 		const { artifact } = await captureArtifact(
@@ -389,22 +479,26 @@ describe("shipper bookings", () => {
 				await screen.findByLabelText("What are you sending?");
 				type("What are you sending?", "Plums, 20 boxes");
 				type("Pallets", "2");
-				choose("Pick up from", defaultFixtures.places[7]!.id);
-				choose("Deliver to", defaultFixtures.places[2]!.id);
+				type("Length (cm)", "110");
+				type("Width (cm)", "110");
+				type("Height (cm)", "120");
+				choose("Pick up from", "wh:WH-hakusan");
+				choose("Deliver to", "place:niigata");
 				type("Ready from", "2026-12-12T14:00");
 				type("Deliver by", "2026-12-12T18:00");
 				fireEvent.click(screen.getByRole("button", { name: "Book this load" }));
 
 				expect(
-					await screen.findByRole("heading", { name: "Your bookings" }),
+					await screen.findByRole("heading", { name: "Plums, 20 boxes" }),
 				).toBeTruthy();
 				expect(await screen.findByText("Booked B-0468.")).toBeTruthy();
-				// The toast is a list item too, so count the booking headings.
-				await screen.findByText("B-0468");
-				expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(4);
-				const added = screen.getByText("B-0468").closest("li")!;
-				expect(within(added).getByText("Plums, 20 boxes")).toBeTruthy();
-				expect(within(added).getByText("Finding a truck")).toBeTruthy();
+				const status = screen.getByRole("region", { name: "Status" });
+				expect(within(status).getByText("Scheduled")).toBeTruthy();
+				expect(within(status).getByText("Direct")).toBeTruthy();
+				const load = screen.getByRole("region", { name: "The load" });
+				expect(load).toHaveTextContent("Hakusan base");
+				expect(load).toHaveTextContent("Niigata produce market");
+				expect(load).toHaveTextContent("110 × 110 × 120 cm");
 				expect(screen.queryByLabelText("What are you sending?")).toBeNull();
 			},
 			{ scenario: "book a load" },
@@ -413,6 +507,137 @@ describe("shipper bookings", () => {
 		expectNoDiagnostics(artifact, {
 			allow: ["FALLBACK_FLASH", "OPTIMISTIC_REVERTED"],
 		});
+	});
+
+	it("/shipper/bookings/B-0467 shows the waypoint plan and the load", async () => {
+		renderAt("/shipper/bookings/B-0467");
+		expect(
+			await screen.findByRole("heading", { name: "Peaches" }),
+		).toBeTruthy();
+		const status = screen.getByRole("region", { name: "Status" });
+		expect(within(status).getByText("Waypoint")).toBeTruthy();
+		expect(within(status).getByText("12/12 15:55")).toBeTruthy();
+		expect(within(status).getByText("12/12 19:50")).toBeTruthy();
+		const load = screen.getByRole("region", { name: "The load" });
+		expect(load).toHaveTextContent("Hakusan base");
+		expect(load).toHaveTextContent("Niigata market");
+		expect(load).toHaveTextContent("1 pallet");
+		expect(
+			screen.getByRole("link", { name: "← Your bookings" }),
+		).toHaveAttribute("href", "/shipper");
+	});
+
+	it("/shipper/bookings/B-0317 says why no truck was found", async () => {
+		renderAt("/shipper/bookings/B-0317");
+		const status = await screen.findByRole("region", { name: "Status" });
+		expect(within(status).getByText("No truck yet")).toBeTruthy();
+		const b0317 = defaultFixtures.bookings.find(
+			(r) => r.booking.id === "B-0317",
+		)!.booking;
+		expect(b0317.status === "unassigned" && b0317.reason).toBeTruthy();
+		if (b0317.status === "unassigned")
+			expect(status).toHaveTextContent(b0317.reason);
+		expect(status).toHaveTextContent("Waypoint tries again");
+	});
+
+	it("another shipper's booking is not found", async () => {
+		renderAt("/shipper/bookings/B-0412");
+		expect(
+			await screen.findByText("We couldn't find that booking."),
+		).toBeTruthy();
+		expect(screen.queryByText("Something went wrong")).toBeNull();
+	});
+});
+
+describe("shipper warehouses", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("/shipper/warehouses lists the warehouses with their free space", async () => {
+		renderAt("/shipper/warehouses");
+		const row = (await screen.findAllByRole("listitem"))[0]!;
+		expect(
+			within(row).getByRole("heading", { name: "Hakusan base" }),
+		).toBeTruthy();
+		expect(row).toHaveTextContent("WH-hakusan · holds 80 pallets");
+		expect(row).toHaveTextContent("12.5 pallets free");
+		expect(
+			within(row).getByRole("link", { name: "Edit Hakusan base" }),
+		).toHaveAttribute("href", "/shipper/warehouses/WH-hakusan");
+		expect(
+			screen.getByRole("link", { name: "Add a warehouse" }),
+		).toHaveAttribute("href", "/shipper/warehouses/new");
+		const nav = screen.getByRole("navigation", { name: "Shipper" });
+		await waitFor(() =>
+			expect(
+				within(nav)
+					.getAllByRole("link")
+					.map((a) => a.getAttribute("aria-current")),
+			).toEqual([null, null, "page"]),
+		);
+	});
+
+	it("adds a warehouse and lists it", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-12T03:00:00Z"));
+		renderAt("/shipper/warehouses/new");
+		const code = await screen.findByLabelText("Code");
+		fireEvent.input(code, { target: { value: "WH-uozu" } });
+		fireEvent.change(screen.getByLabelText("Location"), {
+			target: { value: "uozu" },
+		});
+		flush();
+		// Choosing a place fills an empty name.
+		expect(screen.getByLabelText("Name")).toHaveValue("Uozu");
+		fireEvent.input(screen.getByLabelText("Capacity in pallets"), {
+			target: { value: "30" },
+		});
+		flush();
+		fireEvent.click(screen.getByRole("button", { name: "Add warehouse" }));
+		expect(await screen.findByText("Added WH-uozu.")).toBeTruthy();
+		expect(
+			await screen.findByRole("heading", { name: "Warehouses" }),
+		).toBeTruthy();
+		expect(await screen.findByRole("heading", { name: "Uozu" })).toBeTruthy();
+	});
+
+	it("won't add a warehouse over an existing code", async () => {
+		renderAt("/shipper/warehouses/new");
+		fireEvent.input(await screen.findByLabelText("Code"), {
+			target: { value: "WH-hakusan" },
+		});
+		flush();
+		fireEvent.click(screen.getByRole("button", { name: "Add warehouse" }));
+		flush();
+		expect(
+			screen.getAllByText("You already have a warehouse with this code."),
+		).toHaveLength(2);
+	});
+
+	it("edits a warehouse with its code fixed", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-12T03:00:00Z"));
+		renderAt("/shipper/warehouses/WH-hakusan");
+		const code = await screen.findByLabelText("Code");
+		expect(code).toHaveValue("WH-hakusan");
+		expect(code).toHaveAttribute("readonly");
+		const capacity = screen.getByLabelText("Capacity in pallets");
+		expect(capacity).toHaveValue("80");
+		fireEvent.input(capacity, { target: { value: "90" } });
+		flush();
+		fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+		expect(await screen.findByText("Saved WH-hakusan.")).toBeTruthy();
+		expect(
+			await screen.findByText("WH-hakusan · holds 90 pallets"),
+		).toBeTruthy();
+	});
+
+	it("an unknown warehouse is not found", async () => {
+		renderAt("/shipper/warehouses/WH-nope");
+		expect(
+			await screen.findByText("We couldn't find that warehouse."),
+		).toBeTruthy();
 	});
 });
 
@@ -828,6 +1053,21 @@ describe("reactivity diagnostics", () => {
 		["/shipper/new", () => screen.findByLabelText("What are you sending?")],
 		["/shipper", () => screen.findByRole("heading", { name: "Your bookings" })],
 		["/driver", () => screen.findByText("T-112"), demoDriverSession],
+		[
+			"/driver/profile",
+			() => screen.findByLabelText("Capacity in pallets"),
+			demoDriverSession,
+		],
+		[
+			"/shipper/bookings/B-0467",
+			() => screen.findByRole("heading", { name: "Peaches" }),
+		],
+		[
+			"/shipper/warehouses",
+			() => screen.findByText("WH-hakusan · holds 80 pallets"),
+		],
+		["/shipper/warehouses/new", () => screen.findByLabelText("Code")],
+		["/shipper/warehouses/WH-hakusan", () => screen.findByLabelText("Code")],
 		["/login", () => screen.findByText("Sign in to Waypoint"), null],
 		[
 			"/welcome",

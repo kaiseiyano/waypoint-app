@@ -47,6 +47,16 @@ export const defaultRoleLinks: Required<MockRoleLinks> = {
 	shipperId: "S-01",
 };
 
+/**
+ * The bearer token mock auth sends for each role. They match the demo accounts in
+ * waypoint-backend's local.json ("shipper-demo" is S-01, "driver-demo" is D-01), so the
+ * mock sign-in works against a locally run backend.
+ */
+export const MOCK_API_TOKENS: Readonly<Record<Role, string>> = {
+	shipper: "shipper-demo",
+	driver: "driver-demo",
+};
+
 /** The one key the mock uses in the optional `storage`. */
 export const MOCK_STORAGE_KEY = "waypoint.mockSession";
 
@@ -58,6 +68,8 @@ export interface MockAuthOptions {
 	roleLinks?: MockRoleLinks;
 	/** When given, the session is saved here and restored on creation (survives reloads). */
 	storage?: Storage;
+	/** API tokens by role (default MOCK_API_TOKENS). */
+	apiTokens?: Partial<Record<Role, string>>;
 }
 
 function load(storage: Storage | undefined): Session | null | undefined {
@@ -82,6 +94,7 @@ export function createMockAuth(
 	const googleSession = options?.googleSession ?? newGoogleUserSession;
 	const links = { ...defaultRoleLinks, ...options?.roleLinks };
 	const storage = options?.storage;
+	const apiTokens = { ...MOCK_API_TOKENS, ...options?.apiTokens };
 	const restored = load(storage);
 	let current: Session | null =
 		restored ?? (initial ? structuredClone(initial) : null);
@@ -151,6 +164,7 @@ export function createMockAuth(
 			await delay();
 			setSession(null);
 		},
+		accessToken: async () => (current?.role ? apiTokens[current.role] : null),
 		setSession,
 	};
 }

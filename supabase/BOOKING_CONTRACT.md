@@ -1,5 +1,7 @@
 # What the booking form needs from the database
 
+> **Superseded by `waypoint-backend/openapi.yaml` (0.2.0).** Bookings now go through waypoint-backend's REST API, and that spec defines the fields, statuses and errors. It differs from this note in several ways: dimensions are added, each end is a warehouse or a place, there is no priority or price, and the statuses are `pending`, `scheduled` and `unassigned`. See [`docs/waypoint-backend-flow.md`](../docs/waypoint-backend-flow.md). This note is kept for the history of the Supabase design.
+
 Shippers book loads with a form, built on `feat/booking-form`. It runs on simulated data for now. This note lists what it will read and write once it moves to Supabase, so the new schema can support it. The names are yours to choose. Tell the frontend what you picked, and only one file needs remapping.
 
 ## How booking works

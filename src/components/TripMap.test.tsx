@@ -16,7 +16,6 @@ vi.mock("@/lib/map-layers", () => ({
 }));
 
 import { createSignal, flush } from "solid-js";
-import { defaultFixtures } from "@/lib/api/fixtures";
 import {
 	MAP_DEFAULT_CENTER,
 	MAP_DEFAULT_ZOOM,
@@ -27,6 +26,7 @@ import {
 import { stopsBounds } from "@/lib/map";
 import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
 import { fake as h, resetFakeMaplibre } from "@/test/fake-maplibre";
+import { fiveStops as t112 } from "@/test/stops";
 import { TripMap } from "./TripMap";
 
 beforeEach(() => {
@@ -34,8 +34,6 @@ beforeEach(() => {
 	vi.unstubAllGlobals();
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 });
-
-const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
 
 describe("TripMap", () => {
 	it("points MapLibre at its bundled worker before creating the map", async () => {
@@ -165,7 +163,7 @@ describe("TripMap", () => {
 		const region = screen.getByRole("region", { name: "Route map" });
 		const id = region.getAttribute("aria-describedby")!;
 		expect(document.getElementById(id)!.textContent).toBe(
-			"5 stops, Kanazawa depot to Niigata produce market, 2 added by matching.",
+			"5 stops, Kanazawa depot to Niigata produce market, 3 on the way.",
 		);
 	});
 

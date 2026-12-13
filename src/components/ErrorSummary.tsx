@@ -14,6 +14,8 @@ export interface ErrorSummaryItem {
  */
 export function ErrorSummary(props: {
 	items: ErrorSummaryItem[];
+	/** Default "Please fix these before booking". */
+	title?: string;
 	ref?: (el: HTMLDivElement) => void;
 }) {
 	const focusField = (id: string) => (e: MouseEvent) => {
@@ -46,7 +48,7 @@ export function ErrorSummary(props: {
 					<line x1="12" x2="12" y1="8" y2="12" />
 					<line x1="12" x2="12.01" y1="16" y2="16" />
 				</svg>
-				Please fix these before booking
+				{props.title ?? "Please fix these before booking"}
 			</h2>
 			<ul class="flex flex-col gap-1 text-base">
 				<For each={props.items}>

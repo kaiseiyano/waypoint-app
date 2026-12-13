@@ -28,4 +28,10 @@ export interface AuthClient {
 	/** Updates the signed-in user's display name and/or org. Rejects with `not_signed_in`. */
 	updateProfile(patch: ProfilePatch): Promise<void>;
 	signOut(): Promise<void>;
+	/**
+	 * The bearer token the Waypoint API knows the signed-in user by, or null when signed out
+	 * (or, for the mock, before a role is chosen). Asked before every API request, so a
+	 * refreshed token is picked up.
+	 */
+	accessToken(): Promise<string | null>;
 }

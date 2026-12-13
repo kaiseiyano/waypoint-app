@@ -65,6 +65,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/driver/profile";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/driver/profile"), Extract<"default", keyof typeof import("./src/routes/driver/profile")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/index"), Extract<"default", keyof typeof import("./src/routes/index")>>>;
@@ -83,6 +89,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/shipper/bookings/:id";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/bookings/[id]"), Extract<"default", keyof typeof import("./src/routes/shipper/bookings/[id]")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/shipper/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/index"), Extract<"default", keyof typeof import("./src/routes/shipper/index")>>>;
@@ -92,6 +104,24 @@ declare module "virtual:file-routes" {
       path: "/shipper/new";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/new"), Extract<"default", keyof typeof import("./src/routes/shipper/new")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/shipper/warehouses/:id";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/warehouses/[id]"), Extract<"default", keyof typeof import("./src/routes/shipper/warehouses/[id]")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/shipper/warehouses/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/warehouses/index"), Extract<"default", keyof typeof import("./src/routes/shipper/warehouses/index")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/shipper/warehouses/new";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/warehouses/new"), Extract<"default", keyof typeof import("./src/routes/shipper/warehouses/new")>>>;
       $$route?: undefined;
     },
     {
@@ -143,6 +173,14 @@ declare module "virtual:file-routes" {
           $component: FileRouteLazyRef<Pick<typeof import("./src/routes/driver/index"), Extract<"default", keyof typeof import("./src/routes/driver/index")>>>;
           $$route?: undefined;
           children?: undefined;
+        },
+        {
+          path: "/profile";
+          id: "/profile";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/driver/profile"), Extract<"default", keyof typeof import("./src/routes/driver/profile")>>>;
+          $$route?: undefined;
+          children?: undefined;
         }
       ];
     },
@@ -174,6 +212,38 @@ declare module "virtual:file-routes" {
           id: "/new";
           page: true;
           $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/new"), Extract<"default", keyof typeof import("./src/routes/shipper/new")>>>;
+          $$route?: undefined;
+          children?: undefined;
+        },
+        {
+          path: "/warehouses/";
+          id: "/warehouses/";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/warehouses/index"), Extract<"default", keyof typeof import("./src/routes/shipper/warehouses/index")>>>;
+          $$route?: undefined;
+          children?: undefined;
+        },
+        {
+          path: "/bookings/:id";
+          id: "/bookings/:id";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/bookings/[id]"), Extract<"default", keyof typeof import("./src/routes/shipper/bookings/[id]")>>>;
+          $$route?: undefined;
+          children?: undefined;
+        },
+        {
+          path: "/warehouses/:id";
+          id: "/warehouses/:id";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/warehouses/[id]"), Extract<"default", keyof typeof import("./src/routes/shipper/warehouses/[id]")>>>;
+          $$route?: undefined;
+          children?: undefined;
+        },
+        {
+          path: "/warehouses/new";
+          id: "/warehouses/new";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/warehouses/new"), Extract<"default", keyof typeof import("./src/routes/shipper/warehouses/new")>>>;
           $$route?: undefined;
           children?: undefined;
         }

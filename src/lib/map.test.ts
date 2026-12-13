@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAP_MIN_BOUNDS_SPAN_DEG } from "./constants";
-import type { Stop } from "./domain";
-import { defaultFixtures } from "./api/fixtures";
+import { waypointSchedule } from "./api/fixtures";
 import {
 	isBaseMapFetchError,
 	MARKER_NUDGE_PX,
@@ -10,22 +9,8 @@ import {
 	stopMarkers,
 	stopsBounds,
 } from "./map";
-
-const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
-
-function stop(id: string, sequence: number, lngLat: [number, number]): Stop {
-	return {
-		id,
-		tripId: "T-X",
-		sequence,
-		place: { id: `P-${id}`, name: `Place ${id}`, lngLat },
-		kind: "pickup",
-		arrivesAt: "2026-12-12T06:00:00Z",
-		summary: "",
-		bookingIds: [],
-		addedByMatching: false,
-	};
-}
+import { isWaypointStop, toTripView } from "./schedule";
+import { fiveStops as t112, stopView as stop } from "@/test/stops";
 
 describe("map", () => {
 	it("orders T-112's scrambled stops by sequence", () => {
@@ -107,12 +92,13 @@ describe("map", () => {
 			label: "2",
 			name: "Hakusan base (Namerikawa)",
 			kind: "handover",
-			addedByMatching: true,
+			waypoint: true,
 			labelSide: "right",
 			labelVertical: "top",
 		});
 		expect(m.pixelOffset).toHaveLength(2);
-		expect(markers[0]!.addedByMatching).toBe(false);
+		expect(markers[0]!.waypoint).toBe(false);
+		expect(markers[4]!.waypoint).toBe(false);
 	});
 
 	it("puts each label on the side facing the centre of the stops", () => {
@@ -162,13 +148,31 @@ describe("map", () => {
 
 	it("summarises the route for screen readers", () => {
 		expect(routeSummary(t112)).toBe(
-			"5 stops, Kanazawa depot to Niigata produce market, 2 added by matching.",
+			"5 stops, Kanazawa depot to Niigata produce market, 3 on the way.",
 		);
-		expect(routeSummary(t112.filter((s) => !s.addedByMatching))).toBe(
-			"3 stops, Kanazawa depot to Niigata produce market.",
+		expect(routeSummary(t112.filter((s) => !isWaypointStop(s.kind)))).toBe(
+			"2 stops, Kanazawa depot to Niigata produce market.",
 		);
-		expect(routeSummary([stop("a", 1, [1, 1])])).toBe("1 stop, Place a.");
+		expect(routeSummary([stop("a", 1, [1, 1], "start")])).toBe(
+			"1 stop, Place a.",
+		);
 		expect(routeSummary([])).toBe("No stops.");
+	});
+
+	it("draws the spec's waypoint trip in driving order", () => {
+		const stops = toTripView(waypointSchedule.trips[0]).stops;
+		expect(routeSummary(stops)).toBe(
+			"4 stops, Kanazawa depot to Niigata market, 2 on the way.",
+		);
+		expect(routePath(stops)).toEqual(
+			waypointSchedule.trips[0].stops.map((s) => s.place.lngLat),
+		);
+		expect(stopMarkers(stops).map((m) => m.waypoint)).toEqual([
+			false,
+			true,
+			true,
+			false,
+		]);
 	});
 });
 

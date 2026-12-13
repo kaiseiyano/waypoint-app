@@ -10,13 +10,11 @@ import {
 	MAP_WATER_COLOR,
 	MARKER_NUMBER_COLOR,
 	ROUTE_COLOR,
-	STOP_ADDED_COLOR,
 	STOP_ENDPOINT_COLOR,
-	STOP_PLANNED_COLOR,
+	STOP_WAYPOINT_COLOR,
 	stopMarkerColor,
 	type Rgba,
 } from "./map-colors";
-import type { StopKind } from "./domain";
 
 const WHITE: Rgba = [255, 255, 255, 255];
 
@@ -34,7 +32,7 @@ function contrast(a: Rgba, b: Rgba): number {
 	return (hi + 0.05) / (lo + 0.05);
 }
 
-const fills = [STOP_PLANNED_COLOR, STOP_ADDED_COLOR, STOP_ENDPOINT_COLOR];
+const fills = [STOP_WAYPOINT_COLOR, STOP_ENDPOINT_COLOR];
 
 describe("map colours", () => {
 	it("are all 4 integers in 0-255", () => {
@@ -57,35 +55,19 @@ describe("map colours", () => {
 });
 
 describe("stopMarkerColor", () => {
-	const kinds: StopKind[] = ["start", "pickup", "handover", "dropoff", "end"];
-
-	it("maps kind to a colour", () => {
-		const color = (kind: StopKind) =>
-			stopMarkerColor({ kind, addedByMatching: false });
-		expect(color("start")).toBe(STOP_ENDPOINT_COLOR);
-		expect(color("end")).toBe(STOP_ENDPOINT_COLOR);
-		expect(color("pickup")).toBe(STOP_PLANNED_COLOR);
-		expect(color("handover")).toBe(STOP_PLANNED_COLOR);
-		expect(color("dropoff")).toBe(STOP_PLANNED_COLOR);
+	it("colours waypoint stops blue and the start and end slate", () => {
+		expect(stopMarkerColor({ waypoint: true })).toBe(STOP_WAYPOINT_COLOR);
+		expect(stopMarkerColor({ waypoint: false })).toBe(STOP_ENDPOINT_COLOR);
 	});
 
-	it("lets addedByMatching win over kind", () => {
-		for (const kind of kinds) {
-			expect(stopMarkerColor({ kind, addedByMatching: true })).toBe(
-				STOP_ADDED_COLOR,
-			);
+	it("keeps the waypoint blue a blue, apart from the neutral endpoints and route", () => {
+		const [r, g, b] = STOP_WAYPOINT_COLOR;
+		expect(b).toBeGreaterThan(r + 80);
+		expect(b).toBeGreaterThan(g + 50);
+		for (const neutral of [STOP_ENDPOINT_COLOR, ROUTE_COLOR]) {
+			const [nr, , nb] = neutral;
+			expect(Math.abs(nb - nr)).toBeLessThan(30);
 		}
-	});
-
-	it("keeps the planned grey apart from the route and the endpoints", () => {
-		expect(contrast(STOP_PLANNED_COLOR, ROUTE_COLOR)).toBeGreaterThan(2);
-		expect(contrast(STOP_PLANNED_COLOR, STOP_ENDPOINT_COLOR)).toBeGreaterThan(
-			2.5,
-		);
-	});
-
-	it("keeps planned and added different in lightness", () => {
-		expect(contrast(STOP_PLANNED_COLOR, STOP_ADDED_COLOR)).toBeGreaterThan(2);
 	});
 });
 

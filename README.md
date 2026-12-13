@@ -2,10 +2,10 @@
 
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
-- **Driver:** sees today's trip on a map, with the stop schedule beside it. A Start trip button and a list of trip updates (stops added by matching) sit beside it.
-- **Shipper:** books loads with a form and sees their bookings. Today: the bookings list and the booking form.
+- **Driver:** sets up their truck and shifts, then sees their schedule: each planned trip on a map, with its stops in order and what to load or unload at each. The schedule updates by itself when the plan changes.
+- **Shipper:** books loads, follows each booking until a truck is assigned, and keeps a list of their warehouses and when each has free space.
 
-This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings) is still simulated and comes from an in-memory mock.
+This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. Data comes from waypoint-backend when `VITE_API_URL` is set. Its OpenAPI spec, `waypoint-backend/openapi.yaml` (0.2.0), is the contract. Without `VITE_API_URL` the data comes from an in-memory mock that keeps the same contract.
 
 Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra style), Vitest, oxlint and Prettier. Bun is the package manager. Solid 2.0 differs a lot from Solid 1.x and React: read [`AGENTS.md`](AGENTS.md) before you write components.
 
@@ -17,7 +17,7 @@ cp .env.example .env   # optional: fill in the Supabase values (see below)
 bun run dev            # http://localhost:3000
 ```
 
-With the Supabase vars empty the app uses mock auth, so it runs with no setup. To use real sign-in, see [Sign-in setup](#sign-in-setup).
+With the Supabase vars empty the app uses mock auth, so it runs with no setup. To use real sign-in, see [Sign-in setup](#sign-in-setup). With `VITE_API_URL` empty it uses the mock API. To use the real backend, see [Run against the local backend](#run-against-the-local-backend).
 
 | Command                     | What it does                                        |
 | --------------------------- | --------------------------------------------------- |
@@ -41,23 +41,42 @@ bunx vitest run
 bun run build
 ```
 
+### Run against the local backend
+
+1. In `waypoint-backend`, start the server: `cargo run`. It listens on `127.0.0.1:8080`. Set `WAYPOINT_DATA=<path>.json` to keep its data out of the repo.
+2. In this repo, set `VITE_API_URL=http://127.0.0.1:8080/api/v1` in `.env`, and leave the Supabase vars empty.
+3. Run `bun run dev` and open `http://localhost:3000`. The backend's CORS allows only `localhost` and `127.0.0.1` origins.
+
+With mock auth, the app sends the backend's demo token for the role you choose: `shipper-demo` (shipper `S-01`) or `driver-demo` (driver `D-01`). Both tokens are in the backend's `local.json`. The mock session is per tab, so use one tab per role. Check the backend on its own with curl:
+
+```bash
+curl -i -H 'Authorization: Bearer driver-demo' 'http://127.0.0.1:8080/api/v1/drivers/me/schedule?after=0'
+```
+
+Supabase sign-in sends the Supabase access token, which the backend does not accept yet. See [Not built yet](#not-built-yet).
+
 ## Routes
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL              | `paths` call               | Shows today                                                                          |
-| ---------------- | -------------------------- | ------------------------------------------------------------------------------------ |
-| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.             |
-| `/shipper`       | `paths.shipper()`          | "Your bookings": the shipper's bookings with status, and a "Book a load" link.       |
-| `/shipper/new`   | `paths.shipper.new()`      | "Book a load": the booking form. On success: a toast, then back to the list.         |
-| `/driver`        | `paths.driver()`           | The driver's trip: summary, route map, stop list. Placeholders for actions, updates. |
-| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).                |
-| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.         |
-| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                          |
-| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.          |
-| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                                     |
+| URL                       | `paths` call                     | Shows today                                                                          |
+| ------------------------- | -------------------------------- | ------------------------------------------------------------------------------------ |
+| `/`                       | `paths()`                        | Redirect: signed out to `/login`, no role to `/welcome`, else your area.             |
+| `/shipper`                | `paths.shipper()`                | "Your bookings": the shipper's bookings with status, and a "Book a load" link.       |
+| `/shipper/new`            | `paths.shipper.new()`            | "Book a load": the booking form. On success: a toast, then the booking's page.       |
+| `/shipper/bookings/:id`   | `paths.shipper.bookings(id)`     | One booking: planning status (updates by itself), then the load as booked.           |
+| `/shipper/warehouses`     | `paths.shipper.warehouses()`     | The shipper's warehouses, each with its free space, and "Add a warehouse".           |
+| `/shipper/warehouses/new` | `paths.shipper.warehouses.new()` | Add a warehouse: code, name, location, capacity and free space.                      |
+| `/shipper/warehouses/:id` | `paths.shipper.warehouses(id)`   | Edit a warehouse. Saving replaces it and all its free space.                         |
+| `/driver`                 | `paths.driver()`                 | "Your schedule": trip summary, route map and stops; a picker when there are several. |
+| `/driver/profile`         | `paths.driver.profile()`         | "Truck & shifts": truck type, capacity and the shifts Waypoint plans around.         |
+| `/login`                  | `paths.login()`                  | Google sign-in. Signed-in users are sent on (`?next=` or their home).                |
+| `/auth/callback`          | `paths.auth.callback()`          | Google's return point. Spinner, then on to `?next=`; shows the error if any.         |
+| `/welcome`                | `paths.welcome()`                | One-time shipper/driver choice for a user with no role yet.                          |
+| `/account`                | `paths.account()`                | Edit display name and organisation; read-only email, role and account link.          |
+| anything else             | (catch-all `[...404].tsx`)       | "Page Not Found"                                                                     |
 
-Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list. The shipper area uses it ("Your bookings", "Book a load"); the driver area has none.
+Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` shows each area's `nav` list: "Your bookings", "Book a load" and "Warehouses" for shippers; "Schedule" and "Truck & shifts" for drivers. The "Simulated data" badge in the header shows only while the mock API is in use.
 
 ## Sign-in setup
 
@@ -97,25 +116,33 @@ src/
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
   components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
-                     AuthCard, GoogleSignInButton, FormError, BookingForm, BookingList, StopList, TripMap,
-                     MapLegend, PageHeader,
-                     states, Placeholder; TripsTable and NotDesignedYet are unused)
+                     AuthCard, GoogleSignInButton, FormError, FormField, ErrorSummary,
+                     BookingForm, BookingList, BookingDetail, WarehouseForm, WarehouseList,
+                     DriverForm, PlaceSelect, StopList, TripMap, MapLegend, PageHeader,
+                     states, Placeholder; NotDesignedYet is unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
-    domain.ts        Domain types: Trip, Stop, Booking, Session, Role, ...
-    constants.ts     App name, page titles; shared prices, caps and rates go here
-    format.ts        formatYen, formatTimeJst, formatDateTimeJst, formatPercent, jstLocalToIso, isoToJstLocal
-    booking.ts       Booking form values and validation (parseBookingForm)
-    view.ts          Display text and badge variants (status labels, route label, load ratio)
+    domain.ts        Wire types mirroring openapi.yaml (Booking, Warehouse, Driver, DriverSchedule, ...),
+                     then the app's own (Session, Role, ...)
+    constants.ts     App name, page titles; shared caps and limits go here
+    format.ts        formatTimeJst, formatDateTimeJst, formatPercent, formatDistanceKm, formatDuration,
+                     jstLocalToIso, isoToJstLocal
+    places.ts        The known places offered wherever a place is chosen (no map picker yet)
+    windows.ts       Time-window rows (shifts, free space): parsing and the backend's overlap rules
+    booking.ts       Booking form values and validation (parseBookingForm, checkBookingInput)
+    warehouse.ts     Warehouse form values and validation
+    driver.ts        Truck and shifts form values and validation
+    schedule.ts      toTripView: a scheduled trip as the driver page shows it (stop kinds, actions, totals)
+    view.ts          Display text and badge variants (status labels, method labels, API error text)
     utils.ts         cn() class merger
-    api/             Data seam: WaypointApi interface, mock, fixtures, simulated pricing, context
+    api/             Data seam: WaypointApi interface, REST client, mock, fixtures, polling streams, context
     auth/            Auth seam: AuthClient interface, mock, context, hooks
     supabase/        Lazy browser Supabase client (getSupabase) and generated DB types
-    data/            The hooks views use to read data (useTrips, useStops, ...)
+    data/            The hooks views use to read and write data (useBookings, useSchedule, ...)
     map*.ts          Driver map: helpers, colours, deck.gl layers, base map style (see Driver map)
 ```
 
-Tests sit next to the code as `*.test.ts` and `*.test.tsx`.
+Tests sit next to the code as `*.test.ts` and `*.test.tsx`. Shared test helpers are in `src/test/`.
 
 ## Seams: swapping in a real backend and real auth
 
@@ -123,26 +150,34 @@ Views never talk to a backend or auth provider directly. Two interfaces sit in b
 
 ### Data
 
-- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`, `usePlaces`, `useBookings`, `useCreateBooking`). Each read hook takes accessors and returns an async memo that the view reads under `<Loading>`. `useCreateBooking()` returns an `action`.
-- The hooks call `useApi()`, which returns a `WaypointApi` ([`src/lib/api/types.ts`](src/lib/api/types.ts)) provided by `ApiProvider`.
-- Today the implementation is `createMockApi` with `fixtures.ts`. It is in memory, with a fixed delay (150 ms by default) and deep copies.
+- Views read and write data only through the hooks in `src/lib/data`:
+  - reads: `useBookings`, `useBooking(id)`, `useWarehouses`, `useDriver`, `useSchedule`
+  - writes (Solid 2.0 `action`s): `useCreateBooking`, `useSaveWarehouse`, `useSaveDriver`
 
-To add a backend:
+  Each read hook returns an async memo that the view reads under `<Loading>`. The token says who is calling, so no hook takes a shipper or driver id.
 
-1. Write a new implementation of `WaypointApi`, for example a REST client in `src/lib/api/rest.ts`. How the backend is meant to work, and which endpoint each call maps to, is in [`docs/waypoint-backend-flow.md`](docs/waypoint-backend-flow.md).
-2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
-3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
+- The hooks call `useApi()`, which returns a `WaypointApi` ([`src/lib/api/types.ts`](src/lib/api/types.ts)) provided by `ApiProvider`. Its methods map one to one onto the spec's eight operations. Return values: a 404 from `GET /drivers/me` becomes `null`, a 204 from the schedule long-poll becomes `null`, and a `PUT` resolves to `"created"` (201) or `"replaced"` (204).
+- `createApi(auth)` in `src/lib/api/index.ts` is the switch:
+  - On the server (prerender): the mock, with no caller.
+  - With `VITE_API_URL` set: `createRestApi` (`rest.ts`), which sends `auth.accessToken()` as the bearer token.
+  - Otherwise: `createMockApi` with `fixtures.ts`. It knows the caller from the session's role and linked id. The fixtures are the spec's own examples.
+- The mock keeps the backend's rules: the same shapes, ordering, 401 and 403 responses, 422 errors with `field`, and a new booking that stays `pending` for a moment before it is planned. Chilled loads stay unassigned.
+- Live data streams through `src/lib/api/poll.ts`:
+  - `pollWhile` polls a booking, with backoff, while its status is `pending`.
+  - `watchSchedule` long-polls `GET /drivers/me/schedule?after=<revision>`.
 
-What bookings need from the database (fields, server-set values, errors and RLS rules) is in [`supabase/BOOKING_CONTRACT.md`](supabase/BOOKING_CONTRACT.md), for the backend schema.
+  Each stream aborts its request when the view stops reading it. After the first answer, network and server errors are retried with backoff, while the last data stays on screen.
 
-`createBooking` is the first mutation, wrapped by `useCreateBooking` as a Solid 2.0 `action`. It rejects with `ApiError` (`src/lib/api/errors.ts`), whose plain-language `message` is shown as is. Further mutations (snow mode, send message) are added together with their features, the same way.
+- Errors are `ApiError`s (`src/lib/api/errors.ts`), with the spec's `code`, the HTTP `status` (0 for no connection) and an optional `field` JSON pointer. A 422's `field` puts its message on the matching form field. `apiErrorMessage` in `src/lib/view.ts` gives 401 and 403 plain copy and shows any other `ApiError`'s message as it is.
+
+How the backend plans trips is in [`docs/waypoint-backend-flow.md`](docs/waypoint-backend-flow.md).
 
 ### Auth
 
-- `AuthClient` ([`src/lib/auth/types.ts`](src/lib/auth/types.ts)) has six members: `session()`, `onChange(callback)`, `signInWithGoogle(next?)`, `chooseRole(role)`, `updateProfile(patch)` and `signOut()`. Every successful mutation fires `onChange`, and `AuthProvider` reloads the session, so callers never refresh by hand.
+- `AuthClient` ([`src/lib/auth/types.ts`](src/lib/auth/types.ts)) has seven members: `session()`, `accessToken()`, `onChange(callback)`, `signInWithGoogle(next?)`, `chooseRole(role)`, `updateProfile(patch)` and `signOut()`. `accessToken()` is the bearer token for the API: Supabase's access token, or for the mock the backend's demo token for the session's role (`MOCK_API_TOKENS`). Every successful mutation fires `onChange`, and `AuthProvider` reloads the session, so callers never refresh by hand.
 - `createAuthClient()` in `src/lib/auth/index.ts` is the one line to change. Today, without Supabase env vars, it returns `createMockAuth()`.
 - Each account has one role (`Session.role`: `"driver"`, `"shipper"` or `null` until chosen). It is chosen once on `/welcome`. The database still stores a `roles` array on `user_access` (schema under redesign, see [`supabase/AUTH_CONTRACT.md`](supabase/AUTH_CONTRACT.md)); `toSession` uses its first driver or shipper entry and ignores anything else, such as a leftover `dispatcher`.
-- Views read the session with `useSession()`, `useRole()` and `useHasRole()`. Pages take the driver's and shipper's ids from the session (`driverId`, `shipperId`), never hard-coded.
+- Views read the session with `useSession()`, `useRole()` and `useHasRole()`. Data pages never pass the driver's or shipper's id: the API knows the caller from the token. The ids in the session (`driverId`, `shipperId`) are shown on `/account` and tell the mock API who is calling.
 - `RequireRole` redirects (replace) a signed-out user to `/login?next=<this page>` and a user with no role to `/welcome?next=<this page>`. The other role sees "This page is for drivers." (or shippers) and a link home. Children render only when the role matches. Without a `role` prop it means "any signed-in user with a role" (used by `/account`).
 - Sign-in is Google only. A new user has `role: null` and calls `chooseRole('shipper' | 'driver')` once. `updateProfile` edits only display name and org.
 - Failures reject with `AuthError` (`src/lib/auth/errors.ts`) and a `code`. Its `message` is plain language, safe to show as is. Test with `isAuthError`.
@@ -158,7 +193,7 @@ What bookings need from the database (fields, server-set values, errors and RLS 
 - Google sign-in redirects to `<origin>/auth/callback?next=<safe path>` (`AUTH_CALLBACK_PATH`), with `prompt=select_account`. The callback page reads `next`, passes it through `safeNextPath` and navigates there.
 - Dashboard settings it relies on are listed in [Sign-in setup](#sign-in-setup).
 - Tests blank both env vars in `vite.config.ts`, so a real `.env` never leaks in.
-- `createSupabaseApi()` for `WaypointApi` is still to come. Firebase would fit the same `AuthClient` interface.
+- Firebase would fit the same `AuthClient` interface.
 
 ### Mock auth demo
 
@@ -168,20 +203,22 @@ Without Supabase the mock starts signed out, so the demo goes login, welcome, pi
 
 `AppProviders` takes optional `api` and `auth` props, so tests pass fakes and nothing else changes. Examples:
 
-- `src/routes.test.tsx` renders the routes with `createMockApi(defaultFixtures, { latencyMs: 0 })` and `createMockAuth(demoShipperSession, { latencyMs: 0 })`.
+- `src/routes.test.tsx` renders the routes with the mock API, as the app builds it (caller from the session), and `createMockAuth(demoShipperSession, { latencyMs: 0 })`.
 - `src/components/AppProviders.test.tsx` tests the wiring.
-- `src/lib/data/data.test.tsx` gives the data hooks a hand-written `fakeApi` through `ApiProvider`.
+- `src/test/fake-api.ts` gives a `WaypointApi` whose every call fails unless the test supplies it. The form tests use it, and `src/lib/data/data.test.tsx` uses a hand-written fake the same way.
+- `src/lib/api/rest.test.ts` checks the REST client against a fake `fetch`: methods, URLs, headers, bodies, status codes and the spec's example payloads.
+- Toasts live in solid-sonner's global state. Page tests dismiss them after each test (`toast.dismiss()`).
 
-`src/seams.test.ts` fails if any file under `src/routes/` or `src/components/` imports the mock or fixtures modules directly. Views must go through the hooks and providers.
+`src/seams.test.ts` fails if any file under `src/routes/` or `src/components/` imports the mock, the fixtures, the REST client or the polling streams directly. Views must go through the hooks and providers.
 
 ## Conventions
 
-- **Money** is integer yen. `formatYen(2040)` gives `¥2,040`. Format only for display.
-- **Time** is a UTC ISO string in data and shown in JST with `formatTimeJst`.
-- **Loads** are in pallets.
-- **No hard-coded numbers in components.** Prices, caps and rates go in `src/lib/constants.ts`. Display text (status labels and similar) comes from `src/lib/view.ts`.
+- **Time** is a UTC ISO string ending in `Z` in data (the API rejects anything else) and shown in JST with `formatTimeJst`. Forms take JST in `datetime-local` inputs and convert with `jstLocalToIso`.
+- **Loads** are in pallets, sizes in centimetres, distances in metres and durations in seconds, as the API sends them.
+- **No hard-coded numbers in components.** Caps and limits go in `src/lib/constants.ts`. Display text (status labels and similar) comes from `src/lib/view.ts`.
+- **Only what the API provides.** No prices and no trip status: the spec has neither.
 - **Deterministic lists.** Sort stably and break ties by id, so the demo looks the same every run.
-- **Simulated data only.** Show a driver's location only while they are on shift.
+- **Driver location.** The app never sends one (live sharing is not built). The backend shows it only during a shift.
 - **Each data panel gets its own** `<Errored>` and `<Loading>` (as in `src/routes/driver/index.tsx`), so one failure does not blank the page. Error text is plain language.
 - **Solid 2.0, not React and not Solid 1.x.** Don't destructure props, `createEffect` takes two functions, stores are written through the draft. Details are in [`AGENTS.md`](AGENTS.md) and `node_modules/solid-js/CHEATSHEET.md`.
 
@@ -213,14 +250,13 @@ Never run `solidui-cli init`: it would overwrite the theme. Installed so far: al
 
 ## Driver map
 
-`/driver` shows today's trip on a map. It draws:
+`/driver` shows the chosen trip on a map. It draws:
 
 - the route, a line through the stops in order (straight lines for now, not roads)
-- numbered stops: a square for the start and end, a circle for the stops between
-- stops added by matching, marked with a "+" and a different colour
-- a legend under the map. "Added by matching" appears only when the trip has such a stop.
+- numbered stops: a square for the start and end, a blue circle for each stop on the way
+- a legend under the map. "Stop on the way" appears only when the trip has such a stop.
 
-The map, the legend and the stop list all read one `useStops` call, so they never disagree. The map has a text summary for screen readers ("5 stops, Kanazawa depot to Niigata produce market, 2 added by matching."). Drivers scroll the page with one finger and move the map with two. "Show whole route" appears after they move it.
+The map, the legend and the stop list all read one `TripView` (`toTripView` in `src/lib/schedule.ts`) from `useSchedule`, so they never disagree. The map has a text summary for screen readers ("4 stops, Kanazawa depot to Niigata market, 2 on the way."). Drivers scroll the page with one finger and move the map with two. "Show whole route" appears after they move it.
 
 ### Modules
 
@@ -260,12 +296,11 @@ jsdom has no WebGL, so tests mock MapLibre and the deck.gl overlay. `src/test/fa
 
 ## Not built yet
 
-- Live driver location, road routes and changing ETAs on the map (see [Driver map](#driver-map))
-- The shipper's booking form
-- Matching and pricing
+- Backend sign-in for real accounts: waypoint-backend knows only the static demo tokens in its `local.json`. With Supabase sign-in, the app sends the Supabase access token, and the backend answers 401 until it can verify that token.
+- Live location sharing (`location` on `PUT /drivers/me`), road routes and changing ETAs on the map (see [Driver map](#driver-map))
+- Choosing a place on a map: ends that are not warehouses, warehouse locations and shift start places come from a fixed list of known places (`src/lib/places.ts`)
+- Pricing: the API has no price
 - Snow mode
-- Live updates between views
-- Real data in Supabase (trips, stops, bookings): the data layer is still the mock
 - Deleting an account (needs a Supabase Edge Function with the service-role key)
 
 ## Deployment
@@ -277,4 +312,4 @@ jsdom has no WebGL, so tests mock MapLibre and the deck.gl overlay. `src/test/fa
   - Vercel: a `vercel.json` with a rewrite of `/(.*)` to `/index.html`.
   - Cloudflare Pages: automatic when there is no `404.html`.
 - Add the deployed URL (`https://<deployed-domain>/**`) to Supabase's redirect URLs.
-- Set the `VITE_SUPABASE_*` env vars on the host at build time: Vite inlines them.
+- Set the `VITE_SUPABASE_*` and `VITE_API_URL` env vars on the host at build time: Vite inlines them. The backend's CORS rules must allow the deployed origin (today they allow only `localhost` and `127.0.0.1`).

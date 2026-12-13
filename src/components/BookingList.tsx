@@ -2,15 +2,9 @@ import { For, Match, Show, Switch } from "solid-js";
 import { EmptyState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import type { Booking, BookingStatus } from "@/lib/domain";
-import { formatDateTimeJst, formatYen } from "@/lib/format";
-import {
-	bookingRouteLabel,
-	bookingStatusBadgeVariant,
-	bookingStatusLabel,
-	palletsLabel,
-} from "@/lib/view";
+import type { BookingStatus, BookingSummary } from "@/lib/domain";
 import { cn } from "@/lib/utils";
+import { bookingStatusBadgeVariant, bookingStatusLabel } from "@/lib/view";
 import { paths } from "@/router";
 
 /** The "Book a load" link, styled as a button. */
@@ -25,110 +19,91 @@ export function BookLink(props: { class?: string }) {
 	);
 }
 
-function Times(props: { label: string; iso: string }) {
-	return (
-		<div class="flex flex-col">
-			<dt class="text-sm text-muted-foreground">{props.label}</dt>
-			<dd class="text-base font-medium">
-				<time datetime={props.iso}>{formatDateTimeJst(props.iso)}</time>
-			</dd>
-		</div>
-	);
-}
-
 const ICON =
 	"size-4 shrink-0 fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2]";
 
 /** A shape per status, so the badge is told apart by more than its colour. */
-function StatusIcon(props: { status: BookingStatus }) {
+export function BookingStatusIcon(props: { status: BookingStatus }) {
 	return (
 		<Switch>
-			<Match when={props.status === "open"}>
+			<Match when={props.status === "pending"}>
 				<svg viewBox="0 0 24 24" class={ICON} aria-hidden="true">
 					<circle cx="12" cy="12" r="10" />
 					<polyline points="12 6 12 12 16 14" />
 				</svg>
 			</Match>
-			<Match when={props.status === "matched"}>
-				<svg viewBox="0 0 24 24" class={ICON} aria-hidden="true">
-					<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
-					<path d="M15 18H9" />
-					<path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
-					<circle cx="17" cy="18" r="2" />
-					<circle cx="7" cy="18" r="2" />
-				</svg>
-			</Match>
-			<Match when={props.status === "confirmed"}>
+			<Match when={props.status === "scheduled"}>
 				<svg viewBox="0 0 24 24" class={ICON} aria-hidden="true">
 					<circle cx="12" cy="12" r="10" />
 					<path d="m9 12 2 2 4-4" />
+				</svg>
+			</Match>
+			<Match when={props.status === "unassigned"}>
+				<svg viewBox="0 0 24 24" class={ICON} aria-hidden="true">
+					<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+					<path d="M12 9v4" />
+					<path d="M12 17h.01" />
 				</svg>
 			</Match>
 		</Switch>
 	);
 }
 
-const BADGE = "h-7 gap-1.5 px-2.5 text-sm";
+export const STATUS_BADGE = "h-7 gap-1.5 px-2.5 text-sm";
+
+/** A status badge with its icon. */
+export function BookingStatusBadge(props: {
+	status: BookingStatus;
+	class?: string;
+}) {
+	return (
+		<Badge
+			variant={bookingStatusBadgeVariant(props.status)}
+			class={cn(STATUS_BADGE, props.class)}
+		>
+			<BookingStatusIcon status={props.status} />
+			{bookingStatusLabel(props.status)}
+		</Badge>
+	);
+}
 
 /**
- * One card per booking, stacked so it reads on a phone. Order of importance:
- * what it is (cargo), where it stands (status), where and when, then the price.
- * The caller supplies the order.
+ * One card per booking, newest first as the API orders them: what it is, where it
+ * stands, its reference. Each card opens the booking's details.
  */
-export function BookingList(props: { bookings: Booking[] }) {
+export function BookingList(props: { bookings: BookingSummary[] }) {
 	return (
-		<>
-			<Show
-				when={props.bookings.length > 0}
-				// The page puts "Book a load" above the list, so the empty state has no link of its own.
-				fallback={
-					<EmptyState
-						title="No bookings yet."
-						description="Book a load and it will show up here."
-					/>
-				}
-			>
-				<ul class="flex flex-col gap-4">
-					<For each={props.bookings}>
-						{(b) => (
-							<li class="flex flex-col gap-3 border p-4">
-								<div class="flex flex-col gap-2">
-									<h2 class="text-lg leading-snug font-semibold">{b.cargo}</h2>
-									<Badge
-										variant={bookingStatusBadgeVariant(b.status)}
-										class={cn(BADGE, "self-start")}
-									>
-										<StatusIcon status={b.status} />
-										{bookingStatusLabel(b.status)}
-									</Badge>
-								</div>
-								<p class="text-base">{bookingRouteLabel(b)}</p>
-								<dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-									<Times label="Ready from" iso={b.readyAt} />
-									<Times label="Deliver by" iso={b.deliverBy} />
-								</dl>
-								<div class="flex flex-wrap items-center gap-2 border-t pt-3">
-									<span class="text-base">{palletsLabel(b.pallets)}</span>
-									<Show when={b.chilled}>
-										<Badge variant="secondary" class={BADGE}>
-											Chilled
-										</Badge>
-									</Show>
-									<Show when={b.priority}>
-										<Badge variant="secondary" class={BADGE}>
-											Medical priority
-										</Badge>
-									</Show>
-									<span class="ml-auto text-lg font-semibold">
-										{formatYen(b.priceYen)}
+		<Show
+			when={props.bookings.length > 0}
+			// The page puts "Book a load" above the list, so the empty state has no link of its own.
+			fallback={
+				<EmptyState
+					title="No bookings yet."
+					description="Book a load and it will show up here."
+				/>
+			}
+		>
+			<ul class="flex flex-col gap-4">
+				<For each={props.bookings}>
+					{(b) => (
+						<li>
+							<a
+								href={paths.shipper.bookings(b.id)}
+								class="flex flex-col gap-2 border p-4 hover:bg-muted/50 focus-visible:bg-muted/50"
+							>
+								<h2 class="text-lg leading-snug font-semibold">{b.cargo}</h2>
+								<div class="flex flex-wrap items-center gap-3">
+									<BookingStatusBadge status={b.status} />
+									<span class="text-sm text-muted-foreground">{b.id}</span>
+									<span class="ml-auto text-sm font-medium underline underline-offset-4">
+										Details
 									</span>
 								</div>
-								<p class="text-sm text-muted-foreground">{b.id}</p>
-							</li>
-						)}
-					</For>
-				</ul>
-			</Show>
-		</>
+							</a>
+						</li>
+					)}
+				</For>
+			</ul>
+		</Show>
 	);
 }
