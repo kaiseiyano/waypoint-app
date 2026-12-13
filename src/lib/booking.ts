@@ -38,6 +38,23 @@ export function emptyBookingForm(): BookingFormValues {
 	};
 }
 
+/** Form order of the fields that can have an error; the first one gets focus on a failed submit. */
+export const BOOKING_FIELD_ORDER = [
+	"cargo",
+	"pallets",
+	"pickupId",
+	"dropoffId",
+	"readyAt",
+	"deliverBy",
+] as const satisfies readonly (keyof BookingFormValues)[];
+
+/** The first field in form order that has an error, or null. */
+export function firstInvalidField(
+	errors: BookingFormErrors,
+): keyof BookingFormValues | null {
+	return BOOKING_FIELD_ORDER.find((f) => errors[f]) ?? null;
+}
+
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 // Plain decimals only, as a number input gives them: "2", "2.5", ".5". No signs, exponents or commas.

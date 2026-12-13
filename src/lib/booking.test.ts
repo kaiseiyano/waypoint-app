@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	checkBookingInput,
+	firstInvalidField,
 	parseBookingForm,
 	emptyBookingForm,
 } from "./booking";
@@ -248,5 +249,18 @@ describe("checkBookingInput", () => {
 		expect(
 			checkBookingInput(input({ deliverBy: "2027-02-02T00:00:00Z" }), now),
 		).toMatch(/30 days/);
+	});
+});
+
+describe("firstInvalidField", () => {
+	it("returns the first errored field in form order", () => {
+		expect(
+			firstInvalidField({ deliverBy: "x", pickupId: "y", pallets: "z" }),
+		).toBe("pallets");
+		expect(firstInvalidField({ readyAt: "x", deliverBy: "y" })).toBe("readyAt");
+	});
+
+	it("returns null when there are no errors", () => {
+		expect(firstInvalidField({})).toBeNull();
 	});
 });

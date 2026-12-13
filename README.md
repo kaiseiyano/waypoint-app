@@ -95,7 +95,7 @@ src/
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
   components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
-                     AuthCard, GoogleSignInButton, FormError, StopList, PageHeader,
+                     AuthCard, GoogleSignInButton, FormError, BookingForm, StopList, PageHeader,
                      states, Placeholder; TripsTable and NotDesignedYet are unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
@@ -199,7 +199,7 @@ Without Supabase the mock starts signed out, so the demo goes login, welcome, pi
 bunx --bun solidui-cli@latest add card
 ```
 
-Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, avatar, badge, button, card, dropdown-menu, field, input, label, radio-group, separator, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
+Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, avatar, badge, button, card, checkbox, dropdown-menu, field, input, label, native-select, radio-group, separator, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
 
 ### Theme
 
