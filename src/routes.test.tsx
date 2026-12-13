@@ -182,11 +182,6 @@ describe("routes", () => {
 		).toBe("/driver");
 		expect(screen.queryByRole("heading", { name: "Your bookings" })).toBeNull();
 	});
-
-	it("/dispatch is a page not found", async () => {
-		renderAt("/dispatch");
-		expect(await screen.findByText("Page Not Found")).toBeTruthy();
-	});
 });
 
 describe("driver page", () => {

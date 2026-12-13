@@ -7,17 +7,16 @@ import {
 	Switch,
 } from "solid-js";
 import { FormError } from "@/components/FormError";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { isApiError } from "@/lib/api";
 import type { Trip, TripId } from "@/lib/domain";
 import { formatTimeJst } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { telHref } from "@/lib/view";
 
 const START_FAILED = "The trip didn't start. Please try again.";
 
-/** Start trip (until the trip is en route) and Call dispatch. */
+/** Start trip, until the trip is en route. */
 export function TripActions(props: {
 	trip: Trip;
 	/** Starts the trip; rejects with the reason on failure. */
@@ -37,9 +36,6 @@ export function TripActions(props: {
 			setError(isApiError(err) ? err.message : START_FAILED);
 		}
 	});
-
-	const href = () =>
-		props.trip.dispatchPhone ? telHref(props.trip.dispatchPhone) : undefined;
 
 	return (
 		<section
@@ -81,20 +77,6 @@ export function TripActions(props: {
 					</Button>
 				</Match>
 			</Switch>
-			<Show when={href()}>
-				{(h) => (
-					<a
-						href={h()}
-						aria-label="Call dispatch"
-						class={cn(
-							buttonVariants({ variant: "outline", size: "lg" }),
-							"h-12 w-full text-base",
-						)}
-					>
-						Call dispatch
-					</a>
-				)}
-			</Show>
 		</section>
 	);
 }

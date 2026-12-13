@@ -77,30 +77,4 @@ describe("TripActions", () => {
 		));
 		expect(screen.getByText("En route")).toBeTruthy();
 	});
-
-	it("links Call dispatch to the dispatch phone, in both states", () => {
-		const { unmount } = render(() => (
-			<TripActions trip={base} onStart={vi.fn()} />
-		));
-		expect(screen.getByRole("link", { name: "Call dispatch" })).toHaveAttribute(
-			"href",
-			"tel:0760000000",
-		);
-		unmount();
-		render(() => <TripActions trip={enRoute} onStart={vi.fn()} />);
-		expect(screen.getByRole("link", { name: "Call dispatch" })).toHaveAttribute(
-			"href",
-			"tel:0760000000",
-		);
-	});
-
-	it("hides Call dispatch without a phone", () => {
-		render(() => (
-			<TripActions
-				trip={{ ...base, dispatchPhone: undefined }}
-				onStart={vi.fn()}
-			/>
-		));
-		expect(screen.queryByRole("link", { name: "Call dispatch" })).toBeNull();
-	});
 });

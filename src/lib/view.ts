@@ -117,17 +117,6 @@ export function roleTitle(role: Role): string {
 	return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-/**
- * A `tel:` href from a phone number as people write it ("076-000-0000", "+81 76 000 0000").
- * Keeps digits and a leading "+"; returns undefined when no digits are left.
- */
-export function telHref(phone: string): string | undefined {
-	const trimmed = phone.trim();
-	const digits = trimmed.replace(/\D/g, "");
-	if (!digits) return undefined;
-	return `tel:${trimmed.startsWith("+") ? "+" : ""}${digits}`;
-}
-
 /** "2 stops added by matching". Switches on `kind` so a new kind must be handled here. */
 export function tripUpdateTitle(update: TripUpdate): string {
 	switch (update.kind) {

@@ -68,8 +68,6 @@ export interface Trip {
 	driverId: DriverId;
 	/** Set when the driver starts the trip. */
 	startedAt?: IsoDateTime;
-	/** The carrier office's number as shown to the driver, e.g. "076-000-0000". Absent: no call button. */
-	dispatchPhone?: string;
 }
 
 export type BookingStatus = "open" | "matched" | "confirmed";

@@ -12,7 +12,6 @@ import {
 	routeLabel,
 	tripStatusBadgeVariant,
 	tripStatusLabel,
-	telHref,
 	tripUpdateTitle,
 	truckTypeLabel,
 } from "./view";
@@ -111,21 +110,6 @@ describe("booking status", () => {
 		expect(bookingStatusBadgeVariant("open")).toBe("outline");
 		expect(bookingStatusBadgeVariant("matched")).toBe("proposed");
 		expect(bookingStatusBadgeVariant("confirmed")).toBe("approved");
-	});
-});
-
-describe("telHref", () => {
-	it("keeps digits only", () => {
-		expect(telHref("076-000-0000")).toBe("tel:0760000000");
-		expect(telHref(" (076) 000 0000 ")).toBe("tel:0760000000");
-	});
-	it("keeps a leading plus", () => {
-		expect(telHref("+81 76-000-0000")).toBe("tel:+81760000000");
-		expect(telHref("81+76")).toBe("tel:8176");
-	});
-	it("returns undefined without digits", () => {
-		expect(telHref("")).toBeUndefined();
-		expect(telHref("n/a")).toBeUndefined();
 	});
 });
 

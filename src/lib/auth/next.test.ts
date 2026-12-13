@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { safeNextPath } from "./next";
 
 describe("safeNextPath", () => {
-	it.each(["/", "/dispatch", "/dispatch?x=1#y", "/a/b/c", "/driver/trips/T-1"])(
-		"allows %j",
-		(p) => {
-			expect(safeNextPath(p)).toBe(p);
-		},
-	);
+	it.each([
+		"/",
+		"/shipper",
+		"/shipper/new?x=1#y",
+		"/a/b/c",
+		"/driver/trips/T-1",
+	])("allows %j", (p) => {
+		expect(safeNextPath(p)).toBe(p);
+	});
 
 	it.each([
 		"https://evil.com",

@@ -69,7 +69,6 @@ export const defaultFixtures: Fixtures = {
 			loadPallets: 4.3,
 			status: "proposed",
 			driverId: "D-01",
-			dispatchPhone: "076-000-0000", // simulated, not a real number
 		},
 		{
 			id: "T-107",
