@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { TripStatus } from "./domain";
+import type { BookingStatus, TripStatus } from "./domain";
 import {
+	bookingStatusBadgeVariant,
+	bookingStatusLabel,
 	initials,
 	roleTitle,
 	loadRatio,
@@ -72,4 +74,21 @@ describe("initials", () => {
 it("roleTitle capitalises the role name", () => {
 	expect(roleTitle("shipper")).toBe("Shipper");
 	expect(roleTitle("driver")).toBe("Driver");
+});
+
+describe("booking status", () => {
+	it("labels every booking status", () => {
+		const labels: Record<BookingStatus, string> = {
+			open: "Finding a truck",
+			matched: "Truck proposed",
+			confirmed: "Confirmed",
+		};
+		for (const [status, label] of Object.entries(labels))
+			expect(bookingStatusLabel(status as BookingStatus)).toBe(label);
+	});
+	it("maps booking statuses to badge variants", () => {
+		expect(bookingStatusBadgeVariant("open")).toBe("outline");
+		expect(bookingStatusBadgeVariant("matched")).toBe("proposed");
+		expect(bookingStatusBadgeVariant("confirmed")).toBe("approved");
+	});
 });

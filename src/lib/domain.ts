@@ -67,7 +67,7 @@ export interface Trip {
 	driverId: DriverId;
 }
 
-export type BookingStatus = "draft" | "open" | "matched" | "confirmed";
+export type BookingStatus = "open" | "matched" | "confirmed";
 
 export interface Booking {
 	id: BookingId;
@@ -87,6 +87,26 @@ export interface Booking {
 	priority: boolean;
 	priceYen: number;
 	status: BookingStatus;
+}
+
+/**
+ * What the app sends to create a booking. This is the app's own contract,
+ * independent of the database shape; the backend maps it. id, shipperId,
+ * shipperName, priceYen and status are set by the server, never by the form,
+ * and the shipper comes from the session. New bookings start as "open".
+ */
+export interface BookingInput {
+	/** Trimmed free text, e.g. "Peaches, 40 boxes". */
+	cargo: string;
+	/** Greater than 0, at most one decimal place. */
+	pallets: number;
+	pickupId: PlaceId;
+	dropoffId: PlaceId;
+	/** UTC ISO. */
+	readyAt: IsoDateTime;
+	deliverBy: IsoDateTime;
+	chilled: boolean;
+	priority: boolean;
 }
 
 export interface ProposedMatch {

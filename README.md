@@ -101,7 +101,8 @@ src/
   lib/
     domain.ts        Domain types: Trip, Stop, Booking, Session, Role, ...
     constants.ts     App name, page titles; shared prices, caps and rates go here
-    format.ts        formatYen, formatTimeJst, formatPercent
+    format.ts        formatYen, formatTimeJst, formatDateTimeJst, formatPercent, jstLocalToIso, isoToJstLocal
+    booking.ts       Booking form values and validation (parseBookingForm)
     view.ts          Display text and badge variants (status labels, route label, load ratio)
     utils.ts         cn() class merger
     api/             Data seam: WaypointApi interface, mock, fixtures, context
