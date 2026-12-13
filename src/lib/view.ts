@@ -95,14 +95,11 @@ export function deliveryMethodBadgeVariant(
 	return method === "waypoint" ? "added" : "secondary";
 }
 
-/**
- * What to tell the user about a failed API call. A 401 or 403 means the backend doesn't
- * know this account (or not in this role); any other ApiError carries a plain message.
- */
+/** Explain session and role errors in plain language. */
 export function apiErrorMessage(err: unknown, fallback: string): string {
 	if (!isApiError(err)) return fallback;
 	if (err.status === 401)
-		return "Waypoint doesn't recognise your account yet. Ask the Waypoint team to set it up.";
+		return "We couldn't verify your session. Sign out and sign in again.";
 	if (err.status === 403) return "Your account's role can't do this.";
 	return err.message || fallback;
 }

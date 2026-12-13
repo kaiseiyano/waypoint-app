@@ -310,7 +310,7 @@ describe("BookingForm", () => {
 		expect(label("Pick up from")).not.toHaveAttribute("aria-invalid");
 	});
 
-	it("says plainly when the account isn't recognised", async () => {
+	it("asks the user to sign in again for a rejected session", async () => {
 		setup(async () => {
 			throw new ApiError("unauthorized", "Provide a valid bearer token.", {
 				status: 401,
@@ -318,9 +318,7 @@ describe("BookingForm", () => {
 		});
 		fillValid();
 		fireEvent.click(submitButton());
-		expect(
-			await screen.findByText(/doesn't recognise your account/),
-		).toBeTruthy();
+		expect(await screen.findByText(/sign in again/)).toBeTruthy();
 		expect(screen.queryByText(/bearer/)).toBeNull();
 	});
 

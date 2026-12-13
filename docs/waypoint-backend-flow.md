@@ -91,11 +91,11 @@ Pages never call the backend directly. They use the hooks in `src/lib/data`, whi
 
 All paths are under `/api/v1`, so a local backend is `VITE_API_URL=http://127.0.0.1:8080/api/v1`.
 
-- **Sign-in.** The app sends `Authorization: Bearer <token>` from `AuthClient.accessToken()`. With mock auth that is the backend's demo token for the role (`shipper-demo`, `driver-demo`, from the backend's `local.json`). With Supabase sign-in it is the Supabase access token, which the backend does not verify yet.
-- **Who the user is.** The backend takes the shipper or driver from the token. The app never sends an id for the caller.
-- **Errors.** The body is `{ "code", "message", "field"? }`. The app shows `message` as is, except for 401 ("Waypoint doesn't recognise your account yet…") and 403 ("Your account's role can't do this."). A 422 with `field` (a JSON pointer such as `/dimensionsCm/height`) shows on that form field. A failed connection shows "We couldn't reach Waypoint…"
+- **Sign-in.** The app sends `Authorization: Bearer <token>` from `AuthClient.accessToken()`. The backend verifies the Supabase access token with the configured project's Auth service. Only offline demo mode accepts the mock tokens from `local.json`.
+- **Who the user is.** The backend reads the verified user's `user_access` row with the same bearer token. It uses the first driver or shipper role and the matching account link, falling back to personal records for users without a link. The app never sends an id for the caller.
+- **Errors.** The body is `{ "code", "message", "field"? }`. A 401 asks the user to sign in again and a 403 indicates a role problem. A 503 can mean account verification is temporarily unavailable. A 422 with `field` (a JSON pointer such as `/dimensionsCm/height`) shows on that form field. A failed connection shows "We couldn't reach Waypoint…"
 - **Live updates.** Bookings: the app polls the booking with backoff (1, 2, 4, 8, then every 15 seconds) while it is `pending`. Driver: the schedule page long-polls with the last revision, replaces the plan when a new revision arrives, and shows "Your schedule changed."
-- **Supabase keys.** The publishable key ships to every browser. If the API stores data in Supabase using the secret key, keep row level security on those tables, so a browser can't skip the API and read or write them directly.
+- **Supabase keys.** The frontend and backend use the same project URL and publishable key. Row-level security limits each access lookup to the signed-in user.
 
 ## Answered by the spec
 
@@ -111,8 +111,6 @@ These were open questions before `openapi.yaml` 0.2.0.
 
 1. **Who supplies road and risk data, and how often.**
 2. **Where the API runs.** Today it runs locally on `127.0.0.1:8080`, and its CORS rules allow only `localhost` and `127.0.0.1`. A deployed site needs the API at a public address and its origin allowed.
-3. **Verifying real sign-in.** The backend knows only static demo tokens. To serve Supabase users it must verify the Supabase access token, then find the user's role and their driver or shipper record (see `supabase/AUTH_CONTRACT.md`).
-4. **Linking users without an admin.** Today an admin links each account to a driver or shipper record by hand. Proposed instead: when a user picks a role, the backend creates their own shipper or driver record and links it to them. Users can only create a record for themselves, so they can't claim someone else's.
-5. **Will the schedule include the road route?** The map draws straight lines between stops. A polyline per trip (the road route, for example as GeoJSON or an encoded line) would let it draw the real road. The spec gives each leg a distance and a duration, but no geometry.
-6. **How is the driver's live location shared?** `PUT /drivers/me` takes an optional `location`, and the backend returns it only during a shift. The app doesn't send it yet: it would need to replace the whole driver record on each update, so a small location endpoint may suit it better.
-7. **Choosing any place.** Ends that aren't warehouses come from a fixed list. Address search or a map picker would let shippers book from anywhere.
+3. **Will the schedule include the road route?** The map draws straight lines between stops. A polyline per trip (the road route, for example as GeoJSON or an encoded line) would let it draw the real road. The spec gives each leg a distance and a duration, but no geometry.
+4. **How is the driver's live location shared?** `PUT /drivers/me` takes an optional `location`, and the backend returns it only during a shift. The app doesn't send it yet. A small location endpoint could avoid replacing the whole driver record on each update.
+5. **Choosing any place.** Ends that aren't warehouses come from a fixed list. Address search or a map picker would let shippers book from anywhere.

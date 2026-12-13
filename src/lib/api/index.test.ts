@@ -37,12 +37,18 @@ describe("callerFromSession", () => {
 		});
 	});
 
-	it("is null (a 401) when signed out, without a role, or not linked", () => {
+	it("is null when signed out or without a role", () => {
 		expect(callerFromSession(null)).toBeNull();
 		expect(callerFromSession({ ...demoDriverSession, role: null })).toBeNull();
+	});
+
+	it("gives users without a link their own records after welcome", () => {
 		expect(
 			callerFromSession({ ...demoDriverSession, driverId: undefined }),
-		).toBeNull();
+		).toEqual({ role: "driver", driverId: "user:U-demo-driver" });
+		expect(
+			callerFromSession({ ...demoShipperSession, shipperId: undefined }),
+		).toEqual({ role: "shipper", shipperId: "user:U-demo-shipper" });
 	});
 });
 
