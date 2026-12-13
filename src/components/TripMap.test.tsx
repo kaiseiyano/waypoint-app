@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
 		options: Record<string, any>;
 		addControl: ReturnType<typeof vi.fn>;
 		fitBounds: ReturnType<typeof vi.fn>;
+		resize: ReturnType<typeof vi.fn>;
 		on: ReturnType<typeof vi.fn>;
 		remove: ReturnType<typeof vi.fn>;
 	}[],
@@ -20,6 +21,7 @@ vi.mock("maplibre-gl", () => {
 		options: Record<string, any>;
 		addControl = vi.fn();
 		fitBounds = vi.fn();
+		resize = vi.fn();
 		on = vi.fn();
 		handlers: Record<string, (e: unknown) => void> = {};
 		remove = vi.fn();
@@ -70,6 +72,7 @@ import {
 	MAP_DEFAULT_ZOOM,
 	MAP_FIT_PADDING_PX,
 	MAP_REFIT_DURATION_MS,
+	MAP_RESIZE_DEBOUNCE_MS,
 } from "@/lib/constants";
 import { stopsBounds } from "@/lib/map";
 import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
@@ -81,6 +84,7 @@ beforeEach(() => {
 	h.navs.length = 0;
 	h.workerUrls.length = 0;
 	h.throwOnNew = false;
+	vi.unstubAllGlobals();
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
@@ -248,5 +252,64 @@ describe("TripMap", () => {
 				screen.queryByRole("button", { name: "Show whole route" }),
 			).toBeNull(),
 		);
+	});
+
+	describe("when its container is resized", () => {
+		const observers: {
+			cb: (e: { contentRect: { width: number; height: number } }[]) => void;
+			disconnect: ReturnType<typeof vi.fn>;
+		}[] = [];
+		beforeEach(() => {
+			observers.length = 0;
+			vi.stubGlobal(
+				"ResizeObserver",
+				class {
+					cb: (typeof observers)[number]["cb"];
+					disconnect = vi.fn();
+					observe = vi.fn();
+					constructor(cb: (typeof observers)[number]["cb"]) {
+						this.cb = cb;
+						observers.push(this);
+					}
+				},
+			);
+		});
+		const resize = (width: number, height: number) =>
+			observers[0].cb([{ contentRect: { width, height } }]);
+
+		it("refits without animation once the size settles", async () => {
+			render(() => <TripMap stops={t112} />);
+			await waitFor(() => expect(observers).toHaveLength(1));
+			resize(600, 600);
+			resize(640, 600);
+			expect(h.instances[0].fitBounds).not.toHaveBeenCalled();
+			await waitFor(() =>
+				expect(h.instances[0].fitBounds).toHaveBeenCalledTimes(1),
+			);
+			expect(h.instances[0].fitBounds).toHaveBeenCalledWith(stopsBounds(t112), {
+				padding: MAP_FIT_PADDING_PX,
+				animate: false,
+			});
+			expect(h.instances[0].resize).toHaveBeenCalled();
+		});
+
+		it("leaves the view alone after the driver has moved the map", async () => {
+			render(() => <TripMap stops={t112} />);
+			await waitFor(() => expect(observers).toHaveLength(1));
+			const call = h.instances[0].on.mock.calls.find(
+				(c) => c[0] === "movestart",
+			)!;
+			call[1]({ originalEvent: {} });
+			resize(600, 600);
+			await new Promise((r) => setTimeout(r, MAP_RESIZE_DEBOUNCE_MS + 100));
+			expect(h.instances[0].fitBounds).not.toHaveBeenCalled();
+		});
+
+		it("disconnects the observer on unmount", async () => {
+			const { unmount } = render(() => <TripMap stops={t112} />);
+			await waitFor(() => expect(observers).toHaveLength(1));
+			unmount();
+			expect(observers[0].disconnect).toHaveBeenCalled();
+		});
 	});
 });

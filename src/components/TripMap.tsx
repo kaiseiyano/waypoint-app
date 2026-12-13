@@ -15,6 +15,7 @@ import {
 	MAP_DEFAULT_ZOOM,
 	MAP_FIT_PADDING_PX,
 	MAP_REFIT_DURATION_MS,
+	MAP_RESIZE_DEBOUNCE_MS,
 } from "@/lib/constants";
 import type { Stop } from "@/lib/domain";
 import { isBaseMapFetchError, routeSummary, stopsBounds } from "@/lib/map";
@@ -42,6 +43,11 @@ function refitOptions() {
 		animate: !prefersReducedMotion(),
 		duration: MAP_REFIT_DURATION_MS,
 	};
+}
+
+/** Refit with no animation, after the container itself changed size. */
+function resizeFitOptions() {
+	return { padding: MAP_FIT_PADDING_PX, animate: false };
 }
 
 /** Centred message over the map: an icon or spinner plus text, at a readable size. */
@@ -84,13 +90,18 @@ function MapNotice(props: { kind: "loading" | "failed" | "empty" }) {
 	);
 }
 
-/** Today's trip on a base map. The browser-only libraries (and map-layers) are imported inside onSettled. */
+/**
+ * Today's trip on a base map. The browser-only libraries (and map-layers) are imported inside onSettled.
+ * The caller sets the size through `class` (height, aspect ratio, max height); this component has none.
+ */
 export function TripMap(props: { stops: Stop[]; class?: string }) {
 	let container!: HTMLDivElement;
 	let map: MapLibreMap | undefined;
 	let overlay: MapboxOverlay | undefined;
 	let buildTripLayers: ((stops: Stop[]) => Layer[]) | undefined;
 	let drawn = false;
+	let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+	let resizeObserver: ResizeObserver | undefined;
 	const [status, setStatus] = createSignal<Status>("loading");
 	// True once the driver has panned or zoomed away from the fitted view.
 	const [moved, setMoved] = createSignal(false);
@@ -164,6 +175,28 @@ export function TripMap(props: { stops: Stop[]; class?: string }) {
 				m.on("movestart", (e) => {
 					if ((e as { originalEvent?: unknown }).originalEvent) setMoved(true);
 				});
+				// When the container changes size (layout settling, rotating a phone, a breakpoint)
+				// MapLibre resizes its canvas but keeps the zoom, so refit, unless the driver moved the map.
+				if (typeof ResizeObserver !== "undefined") {
+					let lastW = container.clientWidth;
+					let lastH = container.clientHeight;
+					resizeObserver = new ResizeObserver((entries) => {
+						const rect = entries[entries.length - 1]?.contentRect;
+						if (!rect || (rect.width === lastW && rect.height === lastH))
+							return;
+						lastW = rect.width;
+						lastH = rect.height;
+						clearTimeout(resizeTimer);
+						resizeTimer = setTimeout(() => {
+							if (disposed || !map || moved()) return;
+							const b = stopsBounds(props.stops);
+							if (!b) return;
+							map.resize();
+							map.fitBounds(b, resizeFitOptions());
+						}, MAP_RESIZE_DEBOUNCE_MS);
+					});
+					resizeObserver.observe(container);
+				}
 				setStatus("ready");
 			} catch (err) {
 				console.warn("Map unavailable", err);
@@ -179,6 +212,9 @@ export function TripMap(props: { stops: Stop[]; class?: string }) {
 
 		return () => {
 			disposed = true;
+			clearTimeout(resizeTimer);
+			resizeObserver?.disconnect();
+			resizeObserver = undefined;
 			map?.remove();
 			map = undefined;
 		};
@@ -196,10 +232,7 @@ export function TripMap(props: { stops: Stop[]; class?: string }) {
 			role="region"
 			aria-label="Route map"
 			aria-describedby={summaryId}
-			class={cn(
-				"trip-map relative h-72 w-full overflow-hidden border sm:h-96",
-				props.class,
-			)}
+			class={cn("trip-map relative w-full overflow-hidden border", props.class)}
 		>
 			{/* Sized by height, not `absolute inset-0`: maplibre-gl.css (unlayered) sets
 			    `.maplibregl-map { position: relative }`, which beats Tailwind's layered

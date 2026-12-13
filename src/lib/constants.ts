@@ -37,6 +37,8 @@ export const MAP_DEFAULT_ZOOM = 7;
 export const MAP_FIT_PADDING_PX = 40;
 /** Length of the animated refit when the stops change (skipped under reduced motion). */
 export const MAP_REFIT_DURATION_MS = 600;
+/** Wait this long after the map's container stops resizing before refitting the stops. */
+export const MAP_RESIZE_DEBOUNCE_MS = 150;
 /** Smallest width and height, in degrees, of the box fitted to the stops, so one stop does not zoom all the way in. */
 export const MAP_MIN_BOUNDS_SPAN_DEG = 0.05;
 /** OpenFreeMap vector tile source (TileJSON), OpenStreetMap data in the OpenMapTiles schema. */
