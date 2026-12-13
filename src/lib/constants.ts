@@ -18,6 +18,10 @@ export const BOOKING_READY_GRACE_MINUTES = 15;
 /** Both booking times must be within this many days from now. */
 export const BOOKING_MAX_DAYS_AHEAD = 30;
 
+// The shipper plan: the one real price. Drivers pay nothing.
+/** Monthly price of the shipper plan, in integer yen. */
+export const MONTHLY_PLAN_YEN = 4500;
+
 // Simulated pricing, used only by the mock API. The backend owns real prices.
 /** Simulated flat fee per booking, in yen. */
 export const SIM_PRICE_BASE_YEN = 1000;

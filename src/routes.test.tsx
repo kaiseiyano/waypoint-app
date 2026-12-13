@@ -23,6 +23,7 @@ import {
 } from "@/lib/auth/mock";
 import { PROFILE_NAME_MAX, PROFILE_ORG_MAX } from "@/lib/constants";
 import type { Session } from "@/lib/domain";
+import { planPriceWithPeriodText } from "@/lib/plan";
 import { Router as AppRouter } from "@/router";
 import { fake, resetFakeMaplibre } from "@/test/fake-maplibre";
 
@@ -417,11 +418,38 @@ describe("shipper bookings", () => {
 });
 
 describe("redirects", () => {
-	it("/ signed out goes to sign-in", async () => {
-		renderAt("/", { session: null });
+	it("/pricing stays put for a signed-out visitor", async () => {
+		renderAt("/pricing", { session: null });
 		expect(
-			await screen.findByRole("button", { name: "Continue with Google" }),
+			await screen.findByRole("heading", { name: "Pricing" }),
 		).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Sign in" })).toBeTruthy();
+	});
+
+	it("/pricing stays put for a signed-in shipper", async () => {
+		renderAt("/pricing", { session: demoShipperSession });
+		expect(
+			await screen.findByRole("heading", { name: "Pricing" }),
+		).toBeTruthy();
+		expect(
+			await screen.findByRole("link", { name: "Open app" }),
+		).toHaveAttribute("href", "/shipper");
+	});
+
+	it("/ signed out shows the landing page and stays put", async () => {
+		renderAt("/", { session: null });
+		expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute(
+			"href",
+			"/login",
+		);
+		expect(
+			screen.getAllByRole("link", { name: "See pricing" })[0],
+		).toHaveAttribute("href", "/pricing");
+		expect(
+			screen.getByText(new RegExp(planPriceWithPeriodText())),
+		).toBeTruthy();
+		expect(screen.queryByText("Sign in to Waypoint")).toBeNull();
 	});
 
 	it("/ with no role goes to welcome", async () => {
