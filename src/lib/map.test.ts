@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { MAP_MIN_BOUNDS_SPAN_DEG } from "./constants";
+import type { Stop } from "./domain";
+import { defaultFixtures } from "./api/fixtures";
+import { routePath, stopMarkers, stopsBounds } from "./map";
+
+const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
+
+function stop(id: string, sequence: number, lngLat: [number, number]): Stop {
+	return {
+		id,
+		tripId: "T-X",
+		sequence,
+		place: { id: `P-${id}`, name: `Place ${id}`, lngLat },
+		kind: "pickup",
+		arrivesAt: "2026-12-12T06:00:00Z",
+		summary: "",
+		bookingIds: [],
+		addedByMatching: false,
+	};
+}
+
+describe("map", () => {
+	it("orders T-112's scrambled stops by sequence", () => {
+		const expected = [1, 2, 3, 4, 5];
+		expect(stopMarkers(t112).map((m) => m.sequence)).toEqual(expected);
+		expect(routePath(t112)).toEqual(
+			[1, 2, 3, 4, 5].map(
+				(n) => t112.find((s) => s.sequence === n)!.place.lngLat,
+			),
+		);
+	});
+
+	it("breaks sequence ties by id", () => {
+		const stops = [stop("b", 1, [1, 1]), stop("a", 1, [2, 2])];
+		expect(stopMarkers(stops).map((m) => m.id)).toEqual(["a", "b"]);
+		expect(routePath(stops)).toEqual([
+			[2, 2],
+			[1, 1],
+		]);
+	});
+
+	it("does not mutate the input", () => {
+		const before = t112.map((s) => s.id);
+		routePath(t112);
+		stopMarkers(t112);
+		stopsBounds(t112);
+		expect(t112.map((s) => s.id)).toEqual(before);
+	});
+
+	it("draws no path for fewer than 2 stops", () => {
+		expect(routePath([])).toEqual([]);
+		expect(routePath([stop("a", 1, [1, 1])])).toEqual([]);
+	});
+
+	it("handles empty input", () => {
+		expect(stopMarkers([])).toEqual([]);
+		expect(stopsBounds([])).toBeNull();
+	});
+
+	it("bounds are the min and max lng and lat", () => {
+		const lngs = t112.map((s) => s.place.lngLat[0]);
+		const lats = t112.map((s) => s.place.lngLat[1]);
+		expect(stopsBounds(t112)).toEqual([
+			[Math.min(...lngs), Math.min(...lats)],
+			[Math.max(...lngs), Math.max(...lats)],
+		]);
+		// Japan: lng ~136-139, lat ~36-38. Guards against swapped axes.
+		const [[w, s], [e, n]] = stopsBounds(t112)!;
+		expect(w).toBeGreaterThan(100);
+		expect(e).toBeGreaterThan(w);
+		expect(s).toBeLessThan(50);
+		expect(n).toBeGreaterThan(s);
+	});
+
+	it("widens one stop to the minimum span around it", () => {
+		const [[w, s], [e, n]] = stopsBounds([stop("a", 1, [137, 36])])!;
+		expect(e - w).toBeCloseTo(MAP_MIN_BOUNDS_SPAN_DEG);
+		expect(n - s).toBeCloseTo(MAP_MIN_BOUNDS_SPAN_DEG);
+		expect((w + e) / 2).toBeCloseTo(137);
+		expect((s + n) / 2).toBeCloseTo(36);
+	});
+
+	it("widens only the narrow axis", () => {
+		const [[w, s], [e, n]] = stopsBounds([
+			stop("a", 1, [137, 36]),
+			stop("b", 2, [138, 36]),
+		])!;
+		expect([w, e]).toEqual([137, 138]);
+		expect(n - s).toBeCloseTo(MAP_MIN_BOUNDS_SPAN_DEG);
+	});
+
+	it("fills marker fields", () => {
+		const markers = stopMarkers(t112);
+		const m = markers[1]!;
+		expect(m).toEqual({
+			id: "ST-112-2",
+			position: [137.341, 36.765],
+			sequence: 2,
+			label: "2",
+			name: "Hakusan base (Namerikawa)",
+			kind: "handover",
+			addedByMatching: true,
+		});
+		expect(markers[0]!.addedByMatching).toBe(false);
+	});
+});

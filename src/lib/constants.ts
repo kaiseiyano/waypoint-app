@@ -27,3 +27,19 @@ export const SIM_PRICE_PER_PALLET_KM_YEN = 30;
 export const SIM_PRICE_CHILLED_MULTIPLIER = 1.2;
 /** Simulated price multiplier for medical priority. */
 export const SIM_PRICE_PRIORITY_MULTIPLIER = 1.1;
+
+// Driver map.
+/** Map centre when there are no stops: between Kanazawa and Niigata, as [lng, lat]. */
+export const MAP_DEFAULT_CENTER: [number, number] = [137.85, 37.25];
+/** Map zoom when there are no stops; shows Hokuriku from Kanazawa to Niigata. */
+export const MAP_DEFAULT_ZOOM = 7;
+/** Padding in px around the stops when the map is fitted to them. */
+export const MAP_FIT_PADDING_PX = 48;
+/** Smallest width and height, in degrees, of the box fitted to the stops, so one stop does not zoom all the way in. */
+export const MAP_MIN_BOUNDS_SPAN_DEG = 0.05;
+/** GSI pale raster tile URL template (XYZ). */
+export const GSI_PALE_TILE_URL =
+	"https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
+/** Attribution HTML the GSI tiles require. */
+export const GSI_ATTRIBUTION_HTML =
+	'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>';
