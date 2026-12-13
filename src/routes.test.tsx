@@ -214,14 +214,14 @@ describe("driver page", () => {
 		await waitFor(() => expect(fake.instances).toHaveLength(1));
 	});
 
-	it("reads in the order summary, map, stops, actions, updates", async () => {
+	it("reads in the order actions, summary, map, stops, updates", async () => {
 		driverTrip();
 		await screen.findByRole("region", { name: "Route" });
 		const nodes = [
+			screen.getByRole("heading", { name: "Trip actions" }),
 			screen.getByText("T-112"),
 			screen.getByRole("region", { name: "Route" }),
 			screen.getByRole("region", { name: "Today's stops" }),
-			screen.getByRole("heading", { name: "Trip actions" }),
 			await screen.findByRole("region", { name: "Trip updates" }),
 		];
 		for (let i = 0; i < nodes.length - 1; i++) {

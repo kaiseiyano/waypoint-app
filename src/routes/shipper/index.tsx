@@ -10,7 +10,7 @@ import { useBookings } from "@/lib/data";
 export default function ShipperHome() {
 	const session = useSession();
 	return (
-		<div class="mx-auto flex max-w-2xl flex-col gap-6">
+		<div class="mx-auto flex max-w-7xl flex-col gap-6">
 			<Title>{pageTitle("Your bookings")}</Title>
 			<PageHeader
 				title="Your bookings"

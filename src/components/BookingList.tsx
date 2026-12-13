@@ -71,7 +71,8 @@ function StatusIcon(props: { status: BookingStatus }) {
 const BADGE = "h-7 gap-1.5 px-2.5 text-sm";
 
 /**
- * One card per booking, stacked so it reads on a phone. Order of importance:
+ * One card per booking: stacked on a phone, then two columns from lg and three
+ * from xl so the cards fill the page width. Order of importance within a card:
  * what it is (cargo), where it stands (status), where and when, then the price.
  * The caller supplies the order.
  */
@@ -88,7 +89,7 @@ export function BookingList(props: { bookings: Booking[] }) {
 					/>
 				}
 			>
-				<ul class="flex flex-col gap-4">
+				<ul class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
 					<For each={props.bookings}>
 						{(b) => (
 							<li class="flex flex-col gap-3 border p-4">
