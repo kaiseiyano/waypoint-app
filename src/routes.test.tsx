@@ -8,7 +8,7 @@ import {
 import { createRouter, memoryHistory } from "@solidjs/router";
 import { Errored, flush, Loading } from "solid-js";
 import { captureArtifact, expectNoDiagnostics } from "@solidjs/diagnostics";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthError } from "@/lib/auth/errors";
 import { AppProviders } from "@/components/AppProviders";
@@ -24,6 +24,19 @@ import {
 import { PROFILE_NAME_MAX, PROFILE_ORG_MAX } from "@/lib/constants";
 import type { Session } from "@/lib/domain";
 import { Router as AppRouter } from "@/router";
+import { fake, resetFakeMaplibre } from "@/test/fake-maplibre";
+
+// jsdom has no WebGL: keep real MapLibre and deck.gl out of the page tests.
+vi.mock(
+	"maplibre-gl",
+	async () => (await import("@/test/fake-maplibre")).maplibreModule,
+);
+vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
+vi.mock(
+	"@deck.gl/mapbox",
+	async () => (await import("@/test/fake-maplibre")).deckMapboxModule,
+);
+vi.mock("@/lib/map-layers", () => ({ buildTripLayers: () => [] }));
 
 // Same route tree as the app, but on an in-memory history.
 function renderAt(
@@ -64,6 +77,10 @@ function renderAt(
 	flush();
 }
 
+beforeEach(() => {
+	resetFakeMaplibre();
+});
+
 describe("routes", () => {
 	it("/shipper shows its label, the session and its nav", async () => {
 		renderAt("/shipper");
@@ -90,7 +107,10 @@ describe("routes", () => {
 	it("/driver shows its label, the session and no nav", async () => {
 		renderAt("/driver", { session: demoDriverSession });
 		expect(await screen.findByText("T-112")).toBeTruthy();
-		const items = await screen.findAllByRole("listitem");
+		const stopsSection = await screen.findByRole("region", {
+			name: "Today's stops",
+		});
+		const items = within(stopsSection).getAllByRole("listitem");
 		expect(items).toHaveLength(5);
 		expect(items.map((i) => i.textContent?.[0])).toEqual([
 			"1",
@@ -115,6 +135,8 @@ describe("routes", () => {
 		expect(
 			await screen.findByText("Your account isn't linked to a driver."),
 		).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
+		expect(fake.instances).toHaveLength(0);
 	});
 
 	it("/driver with no current trip says none is assigned", async () => {
@@ -124,6 +146,8 @@ describe("routes", () => {
 			api: { ...base, getCurrentTrip: async () => null },
 		});
 		expect(await screen.findByText("No trip assigned today.")).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
+		expect(fake.instances).toHaveLength(0);
 	});
 
 	it("/shipper without a shipperId says the account isn't linked", async () => {
@@ -162,6 +186,71 @@ describe("routes", () => {
 	it("/dispatch is a page not found", async () => {
 		renderAt("/dispatch");
 		expect(await screen.findByText("Page Not Found")).toBeTruthy();
+	});
+});
+
+describe("driver page", () => {
+	const driverTrip = () => renderAt("/driver", { session: demoDriverSession });
+
+	it("shows the trip, the route map with its legend, the stops and the actions", async () => {
+		driverTrip();
+		expect(await screen.findByText("T-112")).toBeTruthy();
+
+		const route = await screen.findByRole("region", { name: "Route" });
+		const map = within(route).getByRole("region", { name: "Route map" });
+		const described = document.getElementById(
+			map.getAttribute("aria-describedby")!,
+		);
+		expect(described?.textContent).toBe(
+			"5 stops, Kanazawa depot to Niigata produce market, 2 added by matching.",
+		);
+		const legend = within(route).getByRole("list", { name: "Map key" });
+		expect(within(legend).getByText("Added by matching")).toBeTruthy();
+
+		const stops = screen.getByRole("region", { name: "Today's stops" });
+		expect(
+			within(stops)
+				.getAllByRole("listitem")
+				.map((i) => i.textContent?.[0]),
+		).toEqual(["1", "2", "3", "4", "5"]);
+
+		expect(screen.getByRole("heading", { name: "Trip actions" })).toBeTruthy();
+		await waitFor(() => expect(fake.instances).toHaveLength(1));
+	});
+
+	it("reads in the order summary, map, stops, actions", async () => {
+		driverTrip();
+		await screen.findByRole("region", { name: "Route" });
+		const nodes = [
+			screen.getByText("T-112"),
+			screen.getByRole("region", { name: "Route" }),
+			screen.getByRole("region", { name: "Today's stops" }),
+			screen.getByRole("heading", { name: "Trip actions" }),
+		];
+		for (let i = 0; i < nodes.length - 1; i++) {
+			expect(
+				nodes[i]!.compareDocumentPosition(nodes[i + 1]!) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+		}
+	});
+
+	it("shows the error state and no map when the stops fail to load", async () => {
+		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: {
+				...base,
+				listStops: async () => {
+					throw new Error("Stops are unavailable.");
+				},
+			},
+		});
+		expect(await screen.findByText("Stops are unavailable.")).toBeTruthy();
+		expect(screen.getByText("T-112")).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "Route map" })).toBeNull();
+		expect(screen.queryByRole("region", { name: "Today's stops" })).toBeNull();
+		expect(fake.instances).toHaveLength(0);
 	});
 });
 

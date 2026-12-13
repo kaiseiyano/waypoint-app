@@ -17,11 +17,22 @@
 	--status-proposed-foreground: oklch(0.4 0.09 70);
 	/* Load added by matching: the "Added" badge now, the added part of fill bars later. */
 	--added: oklch(0.95 0.04 250);
+	/* = STOP_ADDED_COLOR in src/lib/map-colors.ts, and --map-stop-added */
 	--added-foreground: oklch(0.38 0.14 255);
 	/* Keyboard focus outline. Lyra's ring (ring-1, 50% grey) is only ~1.4:1 on white. */
 	--focus-ring: oklch(0.45 0.2 260);
 	/* Border of form controls. Lyra's --input is ~1.3:1 on white; this is ~4.7:1 (WCAG 1.4.11 needs 3:1). */
 	--field-border: oklch(0.556 0 0);
+	/*
+	 * Driver map swatches for the legend. Light values only: the map stays light in both
+	 * themes. Same colours as src/lib/map-colors.ts (ROUTE_COLOR, STOP_PLANNED_COLOR,
+	 * STOP_ADDED_COLOR, STOP_ENDPOINT_COLOR); keep them equal.
+	 */
+	--map-route: rgb(63 63 70);
+	--map-stop-planned: rgb(107 114 128);
+	/* Equals --added-foreground above (light theme), clipped to sRGB. */
+	--map-stop-added: rgb(0 63 138);
+	--map-stop-endpoint: rgb(31 41 55);
 }
 
 .dark {
@@ -48,6 +59,10 @@
 	--color-added-foreground: var(--added-foreground);
 	--color-focus-ring: var(--focus-ring);
 	--color-field-border: var(--field-border);
+	--color-map-route: var(--map-route);
+	--color-map-stop-planned: var(--map-stop-planned);
+	--color-map-stop-added: var(--map-stop-added);
+	--color-map-stop-endpoint: var(--map-stop-endpoint);
 }
 
 /*
@@ -80,4 +95,74 @@
 	min-height: 3rem;
 	font-size: 1rem;
 	line-height: 1.5rem;
+}
+
+/*
+ * Driver map controls (MapLibre). maplibre-gl.css is loaded later by an import(),
+ * so these use higher specificity (a parent class) instead of relying on order.
+ * The zoom buttons and the attribution (info) button are matching 44px white
+ * squares with a 1px border, square corners (Lyra) and the app's focus outline.
+ */
+.trip-map .maplibregl-ctrl-group,
+.trip-map .maplibregl-ctrl-group:not(:empty) {
+	border-radius: 0;
+	border: 1px solid var(--field-border);
+	box-shadow: none;
+}
+.trip-map .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in,
+.trip-map .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out {
+	width: 44px;
+	height: 44px;
+}
+.trip-map .maplibregl-ctrl-group button + button {
+	border-top-color: var(--field-border);
+}
+/* MapLibre's blue focus glow also shows after a mouse click; the global :focus-visible outline replaces it. */
+.trip-map .maplibregl-ctrl-group button:focus:focus-visible,
+.trip-map .maplibregl-ctrl-group button:focus,
+.trip-map .maplibregl-ctrl-attrib-button:focus {
+	box-shadow: none;
+}
+.trip-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+	font-size: 0.75rem;
+	line-height: 1.25rem;
+	color: var(--foreground);
+	background: var(--background);
+}
+/* Compact attribution: same border and spacing as the zoom buttons. */
+.trip-map .maplibregl-ctrl-attrib.maplibregl-compact {
+	min-height: 0;
+	margin: 0 10px 10px 0;
+	border: 1px solid var(--field-border);
+	border-radius: 0;
+	box-sizing: content-box;
+}
+/* Closed: exactly the 44px button, no padding around it. */
+.trip-map
+	.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+	width: 44px;
+	height: 44px;
+	padding: 0;
+}
+/* Open: the credits sit left of the button, one 44px row for one line of text. */
+.trip-map .maplibregl-ctrl-attrib.maplibregl-compact-show {
+	min-height: 20px;
+	padding: 12px 56px 12px 12px;
+}
+.trip-map
+	.maplibregl-ctrl-attrib.maplibregl-compact
+	.maplibregl-ctrl-attrib-button {
+	/* Pinned bottom-right, so it stays put when the open credits wrap to more lines. */
+	top: auto;
+	right: 0;
+	bottom: 0;
+	width: 44px;
+	height: 44px;
+	border-radius: 0;
+	/* MapLibre draws the icon as a 24px background image; at 44px it would tile 2x2. */
+	background-repeat: no-repeat;
+	background-position: center;
+}
+.trip-map .maplibregl-ctrl-attrib a {
+	text-decoration: underline;
 }

@@ -43,13 +43,13 @@ flowchart TD
 
 ## The data
 
-| Data      | Fields in the diagram                 | Comes from                                   | In the web app today                                                              |
-| --------- | ------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------- |
-| Package   | time, origin, destination, dimensions | Shippers, through the booking form           | Built: "Book a load" sends one booking (below). Stored in browser memory for now. |
-| Driver    | availability, location                | Drivers                                      | Not built. The driver page only shows the current trip and its stops.             |
-| Warehouse | capacity, location                    | Through the API (who enters it is undecided) | A list of places (id, name, location) for pick-up and drop-off. No capacity.      |
-| Road      | not specified                         | Undecided                                    | None                                                                              |
-| Risk      | not specified                         | Undecided                                    | None                                                                              |
+| Data      | Fields in the diagram                 | Comes from                                   | In the web app today                                                                             |
+| --------- | ------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Package   | time, origin, destination, dimensions | Shippers, through the booking form           | Built: "Book a load" sends one booking (below). Stored in browser memory for now.                |
+| Driver    | availability, location                | Drivers                                      | Availability and location: not built. The driver page shows the trip on a map plus the schedule. |
+| Warehouse | capacity, location                    | Through the API (who enters it is undecided) | A list of places (id, name, location) for pick-up and drop-off. No capacity.                     |
+| Road      | not specified                         | Undecided                                    | None                                                                                             |
+| Risk      | not specified                         | Undecided                                    | None                                                                                             |
 
 ### What the booking form sends
 
@@ -75,14 +75,14 @@ One booking per submit:
 
 Pages never call a backend directly. They go through one interface, `WaypointApi` (`src/lib/api/types.ts`), which an in-memory mock implements today. Connecting to the REST API means writing one more implementation, for example `src/lib/api/rest.ts`, and changing one line in `createApi()` (`src/lib/api/index.ts`).
 
-| App call               | Used by       | Suggested endpoint                                   | Flow stage                         |
-| ---------------------- | ------------- | ---------------------------------------------------- | ---------------------------------- |
-| `listPlaces()`         | Book a load   | `GET /places`                                        | Warehouse data (locations)         |
-| `createBooking(input)` | Book a load   | `POST /bookings`                                     | Package data                       |
-| `listBookings()`       | Your bookings | `GET /bookings`                                      | Package data, with schedule status |
-| `getCurrentTrip()`     | Driver page   | `GET /driver/trip`                                   | Schedule output                    |
-| `listStops(tripId)`    | Driver page   | `GET /trips/{id}/stops`                              | Schedule output                    |
-| Not built yet          | Driver page   | `POST /driver/availability`, `POST /driver/location` | Driver data                        |
+| App call               | Used by                 | Suggested endpoint                                   | Flow stage                         |
+| ---------------------- | ----------------------- | ---------------------------------------------------- | ---------------------------------- |
+| `listPlaces()`         | Book a load             | `GET /places`                                        | Warehouse data (locations)         |
+| `createBooking(input)` | Book a load             | `POST /bookings`                                     | Package data                       |
+| `listBookings()`       | Your bookings           | `GET /bookings`                                      | Package data, with schedule status |
+| `getCurrentTrip()`     | Driver map and schedule | `GET /driver/trip`                                   | Schedule output                    |
+| `listStops(tripId)`    | Driver map and schedule | `GET /trips/{id}/stops`                              | Schedule output                    |
+| Not built yet          | Driver page             | `POST /driver/availability`, `POST /driver/location` | Driver data                        |
 
 The endpoint names are only suggestions. The app's client maps whatever the API uses.
 
@@ -101,3 +101,6 @@ The endpoint names are only suggestions. The app's client maps whatever the API 
 6. **Who supplies warehouse, road and risk data, and how often.**
 7. **Where the API runs.** For example Supabase Edge Functions or a separate server. The app needs its base URL as an environment variable (for example `VITE_API_URL`), and the API must allow requests from the site's address (CORS).
 8. **Linking users without an admin.** Today an admin links each account to a driver or shipper record by hand. Proposed instead: when a user picks a role, the backend creates their own shipper or driver record and links it to them. Users can only create a record for themselves, so they can't claim someone else's.
+9. **Will the schedule include the road route?** The map draws straight lines between stops. A polyline per trip (the road route, for example as GeoJSON or an encoded line) would let it draw the real road. Who computes it, and does it come with the stops or from its own call?
+10. **Will stop times be ETAs that change?** Today each stop has one fixed `arrivesAt`. If the backend updates them (traffic, delays, a newly added stop), the app needs to know how often to reload, or to be told.
+11. **How is the driver's live location shared?** The map could show the truck. The app may show a driver's location only while that driver is on shift, so the API needs a shift state, or it must stop returning the location off shift.

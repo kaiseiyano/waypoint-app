@@ -1,9 +1,11 @@
 import { Title } from "@solidjs/meta";
 import { Errored, Loading, Show } from "solid-js";
+import { MapLegend } from "@/components/MapLegend";
 import { PageHeader } from "@/components/PageHeader";
 import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StopList } from "@/components/StopList";
+import { TripMap } from "@/components/TripMap";
 import { Badge } from "@/components/ui/badge";
 import {
 	Card,
@@ -17,16 +19,56 @@ import { pageTitle } from "@/lib/constants";
 import { useCurrentTrip, useStops } from "@/lib/data";
 import type { Trip } from "@/lib/domain";
 import { formatPercent, formatTimeJst } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { loadRatio, routeLabel, truckTypeLabel } from "@/lib/view";
 
-function Stops(props: { tripId: string }) {
+// Desktop grid slots. Two columns (map 2fr, schedule 1fr); the map spans every row on the left.
+// On phones none of these apply: the DOM order (summary, map, stops, actions, dispatch) is the stack.
+const SLOT_MAP =
+	"lg:sticky lg:top-4 lg:col-start-1 lg:row-span-4 lg:row-start-1";
+const SLOT_SUMMARY = "lg:col-start-2 lg:row-start-1";
+const SLOT_STOPS = "lg:col-start-2 lg:row-start-2";
+const SLOT_ACTIONS = "lg:col-start-2 lg:row-start-3";
+const SLOT_DISPATCH = "lg:col-start-2 lg:row-start-4";
+
+/**
+ * The map is a square on phones (full width, at most 75% of the screen height) and, from lg, as
+ * large as fits under the site header and page title without scrolling the page. Past that cap it
+ * is wider than tall. 18rem covers the site header, page title, "Route" heading, legend and padding.
+ */
+const MAP_SIZE =
+	"aspect-square min-h-72 max-h-[75dvh] lg:max-h-[max(18rem,calc(100dvh-18rem))]";
+
+function TripStops(props: { tripId: string }) {
 	const stops = useStops(() => props.tripId);
-	return <StopList stops={stops()} />;
+	return (
+		<>
+			<section
+				aria-labelledby="route-map"
+				class={cn("flex flex-col gap-2", SLOT_MAP)}
+			>
+				<h2 id="route-map" class="text-base font-medium">
+					Route
+				</h2>
+				<TripMap stops={stops()} class={MAP_SIZE} />
+				<MapLegend stops={stops()} />
+			</section>
+			<section
+				aria-labelledby="todays-stops"
+				class={cn("flex flex-col gap-2", SLOT_STOPS)}
+			>
+				<h2 id="todays-stops" class="text-base font-medium">
+					Today's stops
+				</h2>
+				<StopList stops={stops()} />
+			</section>
+		</>
+	);
 }
 
 function TripSummary(props: { trip: Trip }) {
 	return (
-		<Card>
+		<Card class={SLOT_SUMMARY}>
 			<CardHeader>
 				<CardTitle>{props.trip.id}</CardTitle>
 				<CardDescription>{routeLabel(props.trip)}</CardDescription>
@@ -55,32 +97,36 @@ function DriverTrip(props: { driverId: string }) {
 			fallback={<EmptyState title="No trip assigned today." />}
 		>
 			{(t) => (
-				<>
+				<div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start">
 					<TripSummary trip={t()} />
-					<Placeholder
-						title="Updates from dispatch"
-						description="New pickups that dispatch adds to your trip appear here."
-					/>
-					<section aria-labelledby="todays-stops" class="flex flex-col gap-2">
-						<h2 id="todays-stops" class="text-base font-medium">
-							Today's stops
-						</h2>
-						<Errored
-							fallback={(err, reset) => (
+					<Errored
+						fallback={(err, reset) => (
+							<div class={SLOT_STOPS}>
 								<ErrorState error={err()} reset={reset} />
-							)}
+							</div>
+						)}
+					>
+						<Loading
+							fallback={
+								<div class={SLOT_STOPS}>
+									<LoadingState />
+								</div>
+							}
 						>
-							<Loading fallback={<LoadingState />}>
-								<Stops tripId={t().id} />
-							</Loading>
-						</Errored>
-					</section>
+							<TripStops tripId={t().id} />
+						</Loading>
+					</Errored>
 					<Placeholder
 						title="Trip actions"
 						description="Start trip and Call dispatch."
-						class="min-h-11"
+						class={cn("min-h-11", SLOT_ACTIONS)}
 					/>
-				</>
+					<Placeholder
+						title="Updates from dispatch"
+						description="New pickups that dispatch adds to your trip appear here."
+						class={SLOT_DISPATCH}
+					/>
+				</div>
 			)}
 		</Show>
 	);
@@ -89,7 +135,7 @@ function DriverTrip(props: { driverId: string }) {
 export default function DriverHome() {
 	const session = useSession();
 	return (
-		<div class="mx-auto flex max-w-3xl flex-col gap-6">
+		<div class="mx-auto flex max-w-7xl flex-col gap-6">
 			<Title>{pageTitle("Today's trip")}</Title>
 			<PageHeader title="Today's trip" description="Your trip and stops." />
 			<Errored

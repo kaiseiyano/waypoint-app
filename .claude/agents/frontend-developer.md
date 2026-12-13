@@ -27,7 +27,7 @@ This is a single package at the repo root (no monorepo):
 ## Stack
 
 - **Solid 2.0** (`solid-js`, with DOM APIs from `@solidjs/web`) on **Vite 8** through `@solidjs/vite-plugin`. TypeScript `strict`, ESM only. The tsconfig already has `"jsx": "preserve"` and `"jsxImportSource": "@solidjs/web"`; leave it alone.
-- **Map:** a `maplibre-gl` base map (GSI or OSM tiles) with deck.gl layers drawn through `MapboxOverlay` from `@deck.gl/mapbox`. These aren't installed yet: add them with `bun add maplibre-gl @deck.gl/core @deck.gl/layers @deck.gl/mapbox` when you first need them.
+- **Map:** MapLibre GL 6 (`maplibre-gl`) with deck.gl 9 layers drawn through `MapboxOverlay` from `@deck.gl/mapbox`, all installed. The base map is OpenFreeMap "Positron" vector tiles, restyled and kept in the repo (`src/lib/map-style.ts`). README's "Driver map" section lists the modules.
 - **Components:** **Solid UI** (solid-ui.com), the shadcn/ui port for Solid, using the Lyra style. Its primitives come from `@ui-sdk/solid` (not Kobalte). It is styled with **Tailwind CSS v4**. See below.
 - **Never add React packages** (`react`, `@deck.gl/react`, `react-map-gl`, any `react-*` UI kit, shadcn/ui's React components). They don't work in Solid.
 - **Package manager:** Bun (`bun add`, `bun run`, `bunx`).
@@ -65,45 +65,69 @@ This is a single package at the repo root (no monorepo):
 
 ## deck.gl and MapLibre in Solid
 
-deck.gl has no Solid bindings. Create the map once, then push new layers into the overlay when your data changes:
+deck.gl has no Solid bindings. The working implementation is `src/components/TripMap.tsx`: follow its pattern rather than starting over. It creates the map once, then pushes new layers into the overlay when the data changes. Its shape, trimmed (the real one adds loading and failed states, refits and controls):
 
 ```tsx
 import type { Layer } from "@deck.gl/core";
-import { MapboxOverlay } from "@deck.gl/mapbox";
-import maplibregl from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import { createEffect, onSettled } from "solid-js";
+import type { MapboxOverlay } from "@deck.gl/mapbox";
+import type { Map as MapLibreMap } from "maplibre-gl";
+import { createEffect, createSignal, onSettled } from "solid-js";
+import type { Stop } from "@/lib/domain";
 
-export function TripMap(props: { layers: Layer[] }) {
+export function TripMap(props: { stops: Stop[] }) {
 	let container!: HTMLDivElement;
-	const overlay = new MapboxOverlay({ layers: [] });
+	let map: MapLibreMap | undefined;
+	let overlay: MapboxOverlay | undefined;
+	let buildLayers: ((stops: Stop[]) => Layer[]) | undefined;
+	const [ready, setReady] = createSignal(false);
 
-	// Sync Solid → deck.gl. Compute tracks props.layers; apply only pushes.
+	// Sync Solid → deck.gl. Compute tracks readiness and the data; apply only pushes.
 	createEffect(
-		() => props.layers,
-		(layers) => overlay.setProps({ layers }),
+		() => ({ ready: ready(), stops: props.stops }),
+		(v) => {
+			if (v.ready && overlay && buildLayers)
+				overlay.setProps({ layers: buildLayers(v.stops) });
+		},
 	);
 
-	// The map needs an attached container, so create it once the view settles.
+	// The map needs an attached container and a browser, so create it once the view settles.
 	onSettled(() => {
-		const map = new maplibregl.Map({
-			container,
-			style: BASE_STYLE,
-			center: [137.5, 37.0],
-			zoom: 8,
-		});
-		map.addControl(overlay);
-		return () => map.remove();
+		let disposed = false;
+		void (async () => {
+			const [maplibre, deck, layers, style, worker] = await Promise.all([
+				import("maplibre-gl"),
+				import("@deck.gl/mapbox"),
+				import("@/lib/map-layers"),
+				import("@/lib/map-style"),
+				import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
+				import("maplibre-gl/dist/maplibre-gl.css"),
+			]);
+			if (disposed) return;
+			maplibre.setWorkerUrl(worker.default); // before any Map is created
+			map = new maplibre.Map({ container, style: style.MAP_STYLE });
+			overlay = new deck.MapboxOverlay({ layers: [] });
+			map.addControl(overlay);
+			buildLayers = layers.buildTripLayers;
+			setReady(true);
+		})();
+		return () => {
+			disposed = true;
+			map?.remove();
+		};
 	});
 
+	// size-full inside a parent the caller sizes. Never `absolute inset-0` (see below).
 	return <div ref={container} class="size-full" />;
 }
 ```
 
-- Don't recreate the map or the overlay when state changes. Only call `setProps`.
-- deck.gl layers are cheap to recreate. Build them from store data in a `createMemo`, with stable layer `id`s, and pass the memo's value as the prop.
-- The build prerenders the shell, so keep `maplibre-gl` and deck.gl usage inside `onSettled` or effects (browser only), never at module top level in a way that touches `window`.
-- **Offline:** base tiles need the network, but the demo must run with no network. Put a plain `background` layer under the raster tiles, and make sure nothing depends on the tiles loading. The deck.gl layers alone must tell the story.
+- **Load the map code lazily.** Import `maplibre-gl`, `@deck.gl/*`, `map-layers.ts` and `map-style.ts` only through dynamic `import()` inside `onSettled`; `import type` is fine anywhere. They're large and browser-only. A static import puts them in every page's bundle and runs them during prerender. MapLibre 6 has no default export: use `maplibre.Map`, `maplibre.NavigationControl` and so on.
+- **Worker:** call `setWorkerUrl` with the `?url` import of `maplibre-gl/dist/maplibre-gl-worker.mjs` before creating any map. MapLibre 6 builds the worker's file name at runtime, so Vite neither bundles nor serves it. Without this, vector tiles download but never decode, and the map is blank.
+- **Container CSS:** size the map's container with `size-full` inside a parent that has a height. Never use `absolute inset-0`. `maplibre-gl.css` is unlayered, so its `.maplibregl-map { position: relative }` beats Tailwind's layered utilities, and an absolute container collapses to 0 px. For the same reason, `App.css` overrides of MapLibre's styles need a parent class (`.trip-map …`) for extra specificity.
+- Don't recreate the map or the overlay when state changes. Push new layers with `overlay.setProps`. deck.gl layers are cheap to rebuild: build them in `map-layers.ts`, with stable layer `id`s.
+- **Offline:** the style's first layer is a plain `background`, so with no network the background plus the deck.gl layers still tell the story. In the map's `error` listener, ignore only network failures of the base map (`isBaseMapFetchError` in `src/lib/map.ts`) and report every other error. A filter that hides everything from the base map's source once hid a blank-map bug.
+- **Base map:** `src/lib/map-style.ts` holds OpenFreeMap Positron, restyled. Keep its licence header and the attribution (`MAP_ATTRIBUTION_HTML`). Labels use one language, set by `MAP_LABEL_FIELD`. Colours shared with deck.gl live in `src/lib/map-colors.ts`.
+- **Tests:** jsdom has no WebGL. Mock MapLibre with the shared fake in `src/test/fake-maplibre.ts` (README "Driver map" → Testing). Tests can't see CSS or rendering, so list in your report what must be checked in a browser.
 - **Cells:** never hand-write tile or cell maths in a component. Keep it in one tested module (`src/lib/grid.ts`), or take cell keys and centres from the API once there is one.
 
 ## Project conventions that apply to the UI
@@ -125,7 +149,7 @@ export function TripMap(props: { layers: Layer[] }) {
 
 ## Before you finish
 
-- Run `bun run lint`, `bunx prettier --check src`, `bunx vitest run` and `bun run build`, and fix what fails.
+- Run `bun run lint`, `bunx prettier --check src`, `bunx tsc --noEmit`, `bunx vitest run` and `bun run build`, and fix what fails. Neither lint nor the build type-checks, so `tsc` is the only check that catches type errors, including in tests.
 - Don't commit. The main session handles git.
 - Final report, short:
   - the files you created or changed
