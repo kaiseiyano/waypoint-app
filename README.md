@@ -14,8 +14,11 @@ Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra s
 
 ```bash
 bun install
+cp .env.example .env   # optional: fill in the Supabase values (see below)
 bun run dev            # http://localhost:3000
 ```
+
+Fill in `.env` from the Supabase dashboard (Project Settings → API Keys): the project URL and the **publishable** key. Never use the secret or `service_role` key: `VITE_` vars are shipped to the browser. With the vars unset the app uses mock auth.
 
 | Command                     | What it does                                        |
 | --------------------------- | --------------------------------------------------- |
@@ -27,6 +30,7 @@ bun run dev            # http://localhost:3000
 | `bunx tsc --noEmit -p .`    | Type check                                          |
 | `bun run build`             | Static production site in `dist/client`             |
 | `bun run serve`             | Serve the production build locally (`vite preview`) |
+| `bun run db:types`          | Regenerate `src/lib/supabase/database.types.ts`     |
 
 Before you commit, run these and fix what fails:
 
@@ -59,6 +63,7 @@ Each area (`/dispatch`, `/shipper`, `/driver`) has a layout file that renders `A
 ## Project layout
 
 ```text
+supabase/            Supabase config and SQL migrations
 src/
   App.tsx            App shell: providers, router, top-level <Errored>/<Loading>, toaster
   Document.tsx       HTML document wrapper
@@ -78,6 +83,7 @@ src/
     utils.ts         cn() class merger
     api/             Data seam: WaypointApi interface, mock, fixtures, context
     auth/            Auth seam: AuthClient interface, mock, context, hooks
+    supabase/        Lazy browser Supabase client (getSupabase) and generated DB types
     data/            The hooks views use to read data (useTrips, useStops, ...)
 ```
 
