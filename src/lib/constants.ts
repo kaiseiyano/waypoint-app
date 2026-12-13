@@ -39,9 +39,13 @@ export const MAP_FIT_PADDING_PX = 40;
 export const MAP_REFIT_DURATION_MS = 600;
 /** Smallest width and height, in degrees, of the box fitted to the stops, so one stop does not zoom all the way in. */
 export const MAP_MIN_BOUNDS_SPAN_DEG = 0.05;
-/** GSI pale raster tile URL template (XYZ). */
-export const GSI_PALE_TILE_URL =
-	"https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png";
-/** Attribution HTML the GSI tiles require. */
-export const GSI_ATTRIBUTION_HTML =
-	'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>';
+/** OpenFreeMap vector tile source (TileJSON), OpenStreetMap data in the OpenMapTiles schema. */
+export const MAP_TILES_URL = "https://tiles.openfreemap.org/planet";
+/** OpenFreeMap glyph (font) URL template for map labels. */
+export const MAP_GLYPHS_URL =
+	"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf";
+/** Host of the base map's tiles and glyphs; a failed fetch from here is expected offline. */
+export const MAP_TILES_HOST = "tiles.openfreemap.org";
+/** Attribution HTML the OpenFreeMap tiles require. */
+export const MAP_ATTRIBUTION_HTML =
+	'<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';

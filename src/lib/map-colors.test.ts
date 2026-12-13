@@ -4,6 +4,10 @@ import {
 	LABEL_COLOR,
 	LABEL_HALO_COLOR,
 	MAP_BACKGROUND_COLOR,
+	MAP_ROAD_CASING_COLOR,
+	MAP_ROAD_COLOR,
+	MAP_TEXT_COLOR,
+	MAP_WATER_COLOR,
 	MARKER_NUMBER_COLOR,
 	ROUTE_COLOR,
 	STOP_ADDED_COLOR,
@@ -95,10 +99,23 @@ describe("contrast", () => {
 		expect(contrast(LABEL_COLOR, LABEL_HALO_COLOR)).toBeGreaterThanOrEqual(4.5);
 	});
 
-	it("route and marker fills are at least 3:1 against the background and white", () => {
-		for (const c of [ROUTE_COLOR, ...fills]) {
-			expect(contrast(c, MAP_BACKGROUND_COLOR)).toBeGreaterThanOrEqual(3);
-			expect(contrast(c, WHITE)).toBeGreaterThanOrEqual(3);
-		}
+	it("route and marker fills are at least 3:1 against land, water, roads, road casing and white", () => {
+		const bases = [
+			MAP_BACKGROUND_COLOR,
+			MAP_WATER_COLOR,
+			MAP_ROAD_COLOR,
+			MAP_ROAD_CASING_COLOR,
+			WHITE,
+		];
+		for (const c of [ROUTE_COLOR, ...fills])
+			for (const base of bases)
+				expect(contrast(c, base)).toBeGreaterThanOrEqual(3);
+	});
+
+	it("base-map label text is at least 4.5:1 on land and on its white halo", () => {
+		expect(
+			contrast(MAP_TEXT_COLOR, MAP_BACKGROUND_COLOR),
+		).toBeGreaterThanOrEqual(4.5);
+		expect(contrast(MAP_TEXT_COLOR, WHITE)).toBeGreaterThanOrEqual(4.5);
 	});
 });

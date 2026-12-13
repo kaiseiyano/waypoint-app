@@ -1,5 +1,5 @@
 // Pure helpers that turn a trip's stops into what the map layers draw. No map library imports.
-import { MAP_MIN_BOUNDS_SPAN_DEG } from "./constants";
+import { MAP_MIN_BOUNDS_SPAN_DEG, MAP_TILES_HOST } from "./constants";
 import type { LngLat, Stop, StopKind } from "./domain";
 
 /** A south-west and north-east corner, [[west, south], [east, north]]; the shape fitBounds accepts. */
@@ -160,4 +160,26 @@ export function routeSummary(stops: Stop[]): string {
 	const added = sorted.filter((s) => s.addedByMatching).length;
 	if (added > 0) parts.push(`${added} added by matching`);
 	return `${parts.join(", ")}.`;
+}
+
+/** How browsers word a fetch that never reached the server (Chrome, Firefox, Safari, others). */
+const NETWORK_FAILURE =
+	/failed to fetch|networkerror|load failed|network request failed/i;
+
+/**
+ * True for a failed base-map fetch (tile, glyph or sprite). Expected when offline, so the
+ * map shows its background and the route instead of reporting an error. Other errors from
+ * the base-map source (a tile that won't decode, a missing worker) are real and must still
+ * be reported, so this matches network failures only.
+ */
+export function isBaseMapFetchError(e: {
+	sourceId?: string;
+	error?: unknown;
+}): boolean {
+	const err = e.error as { url?: unknown; message?: unknown } | undefined;
+	if (typeof err?.url === "string" && err.url.includes(MAP_TILES_HOST))
+		return true;
+	const message = typeof err?.message === "string" ? err.message : "";
+	if (/glyph|sprite/i.test(message)) return true;
+	return e.sourceId === "openmaptiles" && NETWORK_FAILURE.test(message);
 }

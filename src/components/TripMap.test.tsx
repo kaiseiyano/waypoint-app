@@ -6,10 +6,12 @@ const h = vi.hoisted(() => ({
 		options: Record<string, any>;
 		addControl: ReturnType<typeof vi.fn>;
 		fitBounds: ReturnType<typeof vi.fn>;
+		on: ReturnType<typeof vi.fn>;
 		remove: ReturnType<typeof vi.fn>;
 	}[],
 	overlays: [] as { props: unknown; setProps: ReturnType<typeof vi.fn> }[],
 	navs: [] as { options: unknown }[],
+	workerUrls: [] as { url: string; mapsBefore: number }[],
 	throwOnNew: false,
 }));
 
@@ -35,10 +37,14 @@ vi.mock("maplibre-gl", () => {
 			h.navs.push(this);
 		}
 	}
+	const setWorkerUrl = (url: string) => {
+		h.workerUrls.push({ url, mapsBefore: h.instances.length });
+	};
 	return {
-		default: { Map: FakeMap, NavigationControl: FakeNav },
+		default: { Map: FakeMap, NavigationControl: FakeNav, setWorkerUrl },
 		Map: FakeMap,
 		NavigationControl: FakeNav,
+		setWorkerUrl,
 	};
 });
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
@@ -73,6 +79,7 @@ beforeEach(() => {
 	h.instances.length = 0;
 	h.overlays.length = 0;
 	h.navs.length = 0;
+	h.workerUrls.length = 0;
 	h.throwOnNew = false;
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -80,6 +87,14 @@ beforeEach(() => {
 const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
 
 describe("TripMap", () => {
+	it("points MapLibre at its bundled worker before creating the map", async () => {
+		render(() => <TripMap stops={t112} />);
+		await waitFor(() => expect(h.instances).toHaveLength(1));
+		expect(h.workerUrls).toHaveLength(1);
+		expect(h.workerUrls[0].url).toMatch(/maplibre-gl-worker/);
+		expect(h.workerUrls[0].mapsBefore).toBe(0);
+	});
+
 	it("starts fitted to the stops and pushes layers", async () => {
 		render(() => <TripMap stops={t112} />);
 		await waitFor(() => expect(h.instances).toHaveLength(1));

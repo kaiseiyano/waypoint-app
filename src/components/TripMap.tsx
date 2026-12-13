@@ -1,6 +1,6 @@
 import type { Layer } from "@deck.gl/core";
 import type { MapboxOverlay } from "@deck.gl/mapbox";
-import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import {
 	createEffect,
 	createSignal,
@@ -11,42 +11,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
-	GSI_ATTRIBUTION_HTML,
-	GSI_PALE_TILE_URL,
 	MAP_DEFAULT_CENTER,
 	MAP_DEFAULT_ZOOM,
 	MAP_FIT_PADDING_PX,
 	MAP_REFIT_DURATION_MS,
 } from "@/lib/constants";
 import type { Stop } from "@/lib/domain";
-import { routeSummary, stopsBounds } from "@/lib/map";
-import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
+import { isBaseMapFetchError, routeSummary, stopsBounds } from "@/lib/map";
 import { cn } from "@/lib/utils";
-
-const GSI_SOURCE_ID = "gsi-pale";
-
-/** Flat background first so the map reads with no network, GSI pale tiles on top. */
-export const MAP_STYLE: StyleSpecification = {
-	version: 8,
-	sources: {
-		[GSI_SOURCE_ID]: {
-			type: "raster",
-			tiles: [GSI_PALE_TILE_URL],
-			tileSize: 256,
-			minzoom: 5,
-			maxzoom: 18,
-			attribution: GSI_ATTRIBUTION_HTML,
-		},
-	},
-	layers: [
-		{
-			id: "background",
-			type: "background",
-			paint: { "background-color": MAP_BACKGROUND_CSS },
-		},
-		{ id: "gsi-pale", type: "raster", source: GSI_SOURCE_ID },
-	],
-};
 
 type Status = "loading" | "ready" | "failed";
 
@@ -145,17 +117,23 @@ export function TripMap(props: { stops: Stop[]; class?: string }) {
 
 		void (async () => {
 			try {
-				const [maplibre, deck, layers] = await Promise.all([
+				const [maplibre, deck, layers, style, worker] = await Promise.all([
 					import("maplibre-gl"),
 					import("@deck.gl/mapbox"),
 					import("@/lib/map-layers"),
+					import("@/lib/map-style"),
+					// maplibre-gl 6 builds its worker's file name at runtime, which Vite can't see, so it
+					// neither bundles nor serves it and vector tiles never decode. Emit it as an asset
+					// (the worker file is self-contained) and hand MapLibre its URL.
+					import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
 					import("maplibre-gl/dist/maplibre-gl.css"),
 				]);
 				if (disposed) return;
+				maplibre.setWorkerUrl(worker.default);
 				const bounds = stopsBounds(props.stops);
 				const m = new maplibre.Map({
 					container,
-					style: MAP_STYLE,
+					style: style.MAP_STYLE,
 					...(bounds
 						? { bounds, fitBoundsOptions: { padding: MAP_FIT_PADDING_PX } }
 						: { center: MAP_DEFAULT_CENTER, zoom: MAP_DEFAULT_ZOOM }),
@@ -169,10 +147,10 @@ export function TripMap(props: { stops: Stop[]; class?: string }) {
 				});
 				map = m;
 				m.touchZoomRotate.disableRotation();
-				// Offline tile failures show the background; they are not errors.
+				// Offline tile and glyph failures show the background and the route; they are not errors.
 				m.on("error", (e) => {
-					const sourceId = (e as { sourceId?: string }).sourceId;
-					if (sourceId === GSI_SOURCE_ID) return;
+					if (isBaseMapFetchError(e as { sourceId?: string; error?: unknown }))
+						return;
 					console.warn("Map error", e.error);
 				});
 				overlay = new deck.MapboxOverlay({ layers: [] });

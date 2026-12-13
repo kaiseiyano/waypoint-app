@@ -1,5 +1,5 @@
 // Map colours for the deck.gl layers. deck.gl can't read CSS variables, so they live here as RGBA.
-// The map stays light in both themes (GSI pale tiles), so there are no dark variants.
+// The map stays light in both themes (neutral OpenFreeMap-based style, see map-style.ts), so there are no dark variants.
 import type { StopMarker } from "./map";
 
 /** Red, green, blue, alpha; each an integer 0-255. */
@@ -27,10 +27,18 @@ export const MARKER_NUMBER_COLOR: Rgba = [255, 255, 255, 255];
 export const LABEL_COLOR: Rgba = [31, 41, 55, 255];
 /** Halo around place-name text, so it reads over roads and water. */
 export const LABEL_HALO_COLOR: Rgba = [255, 255, 255, 255];
-/** Plain map background used with no network; close to the GSI pale land colour. */
-export const MAP_BACKGROUND_COLOR: Rgba = [238, 240, 243, 255];
+/** Land: near-white neutral. Also the plain background used with no network. */
+export const MAP_BACKGROUND_COLOR: Rgba = [246, 246, 247, 255];
 /** Same colour as MAP_BACKGROUND_COLOR, for MapLibre's background layer. */
-export const MAP_BACKGROUND_CSS = "rgb(238, 240, 243)";
+export const MAP_BACKGROUND_CSS = "rgb(246, 246, 247)";
+/** Water on the base map: muted blue-grey. */
+export const MAP_WATER_COLOR: Rgba = [203, 213, 222, 255];
+/** Road fill on the base map: white. */
+export const MAP_ROAD_COLOR: Rgba = [255, 255, 255, 255];
+/** Thin casing round roads, so white roads still show on near-white land. */
+export const MAP_ROAD_CASING_COLOR: Rgba = [221, 223, 227, 255];
+/** Base-map place-name text: a touch darker than `--muted-foreground` (about #737373) so it keeps 4.5:1 on the land colour. */
+export const MAP_TEXT_COLOR: Rgba = [110, 110, 110, 255];
 
 /** Marker fill. Added by matching wins over the stop kind. */
 export function stopMarkerColor(

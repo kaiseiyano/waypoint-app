@@ -3,6 +3,7 @@ import { MAP_MIN_BOUNDS_SPAN_DEG } from "./constants";
 import type { Stop } from "./domain";
 import { defaultFixtures } from "./api/fixtures";
 import {
+	isBaseMapFetchError,
 	MARKER_NUDGE_PX,
 	routePath,
 	routeSummary,
@@ -168,5 +169,46 @@ describe("map", () => {
 		);
 		expect(routeSummary([stop("a", 1, [1, 1])])).toBe("1 stop, Place a.");
 		expect(routeSummary([])).toBe("No stops.");
+	});
+});
+
+describe("isBaseMapFetchError", () => {
+	it("accepts network failures of the base map, its hosts and glyph or sprite failures", () => {
+		for (const message of [
+			"Failed to fetch",
+			"NetworkError when attempting to fetch resource.",
+			"Load failed",
+		]) {
+			expect(
+				isBaseMapFetchError({
+					sourceId: "openmaptiles",
+					error: new TypeError(message),
+				}),
+			).toBe(true);
+		}
+		expect(
+			isBaseMapFetchError({
+				error: { url: "https://tiles.openfreemap.org/fonts/a/0-255.pbf" },
+			}),
+		).toBe(true);
+		expect(
+			isBaseMapFetchError({ error: new Error("Unable to load glyph range") }),
+		).toBe(true);
+	});
+
+	it("rejects other errors", () => {
+		expect(isBaseMapFetchError({ error: new Error("bad expression") })).toBe(
+			false,
+		);
+		// A real fault in the base map source, e.g. tiles that can't be decoded, must still be reported.
+		expect(
+			isBaseMapFetchError({
+				sourceId: "openmaptiles",
+				error: new Error("Worker failed to load"),
+			}),
+		).toBe(false);
+		expect(isBaseMapFetchError({ sourceId: "openmaptiles" })).toBe(false);
+		expect(isBaseMapFetchError({ sourceId: "other" })).toBe(false);
+		expect(isBaseMapFetchError({})).toBe(false);
 	});
 });

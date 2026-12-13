@@ -35,10 +35,12 @@ vi.mock("maplibre-gl", () => {
 		remove() {}
 	}
 	class FakeNav {}
+	const setWorkerUrl = () => {};
 	return {
-		default: { Map: FakeMap, NavigationControl: FakeNav },
+		default: { Map: FakeMap, NavigationControl: FakeNav, setWorkerUrl },
 		Map: FakeMap,
 		NavigationControl: FakeNav,
+		setWorkerUrl,
 	};
 });
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));

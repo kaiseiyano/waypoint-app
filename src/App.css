@@ -133,6 +133,9 @@
 	width: 44px;
 	height: 44px;
 	border-radius: 0;
+	/* MapLibre draws the icon as a 24px background image; at 44px it would tile 2x2. */
+	background-repeat: no-repeat;
+	background-position: center;
 }
 .trip-map .maplibregl-ctrl-attrib a {
 	text-decoration: underline;
