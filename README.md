@@ -53,6 +53,7 @@ Routes are files under `src/routes/` (file-system routing). Link with the typed 
 | `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
 | `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
 | `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                  |
+| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.  |
 | anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                             |
 
 Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list, which no area uses today.
@@ -109,7 +110,7 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 - `createAuthClient()` in `src/lib/auth/index.ts` is the one line to change. Today, without Supabase env vars, it returns `createMockAuth()`.
 - Each account has one role (`Session.role`: `"driver"`, `"shipper"` or `null` until chosen). It is chosen once on `/welcome`. The database still stores a `roles` array on `user_access` (schema under redesign, see [`supabase/AUTH_CONTRACT.md`](supabase/AUTH_CONTRACT.md)); `toSession` uses its first driver or shipper entry and ignores anything else, such as a leftover `dispatcher`.
 - Views read the session with `useSession()`, `useRole()` and `useHasRole()`. Pages take the driver's and shipper's ids from the session (`driverId`, `shipperId`), never hard-coded.
-- `RequireRole` redirects (replace) a signed-out user to `/login?next=<this page>` and a user with no role to `/welcome?next=<this page>`. The other role sees "This page is for drivers." (or shippers) and a link home. Children render only when the role matches.
+- `RequireRole` redirects (replace) a signed-out user to `/login?next=<this page>` and a user with no role to `/welcome?next=<this page>`. The other role sees "This page is for drivers." (or shippers) and a link home. Children render only when the role matches. Without a `role` prop it means "any signed-in user with a role" (used by `/account`).
 - Sign-in is Google only. A new user has `role: null` and calls `chooseRole('shipper' | 'driver')` once. `updateProfile` edits only display name and org.
 - Failures reject with `AuthError` (`src/lib/auth/errors.ts`) and a `code`. Its `message` is plain language, safe to show as is. Test with `isAuthError`.
 - `safeNextPath` (`src/lib/auth/next.ts`) turns a `?next=` value into a same-site path, or `/`. Pass every redirect target through it to avoid open redirects.

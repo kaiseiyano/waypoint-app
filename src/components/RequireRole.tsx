@@ -8,12 +8,13 @@ import { homePathFor, loginPath, welcomePath } from "@/lib/landing";
 import { roleLabel } from "@/lib/view";
 
 /**
- * Renders the children only when the session has the role. Signed out goes to
+ * Renders the children only when the session has the role (or any role, when
+ * `role` is omitted). Signed out goes to
  * sign-in and a user without a role to the welcome page, both coming back here
  * afterwards. The other role sees a plain message. Reads the session under the
  * parent's `<Loading>`.
  */
-export function RequireRole(props: { role: Role; children: JSX.Element }) {
+export function RequireRole(props: { role?: Role; children: JSX.Element }) {
 	const session = useSession();
 	const location = useLocation();
 	const navigate = useNavigate();
@@ -35,12 +36,16 @@ export function RequireRole(props: { role: Role; children: JSX.Element }) {
 					<Spinner class="size-5" aria-label="Loading" />
 				</div>
 			</Match>
-			<Match when={session()?.role === props.role}>{props.children}</Match>
-			<Match when={session()}>
+			<Match
+				when={props.role ? session()?.role === props.role : !!session()?.role}
+			>
+				{props.children}
+			</Match>
+			<Match when={props.role && session()}>
 				{(s) => (
 					<div class="flex flex-col gap-2 px-4 py-12">
 						<p class="text-lg font-semibold">
-							This page is for {roleLabel[props.role].plural}.
+							This page is for {roleLabel[props.role!].plural}.
 						</p>
 						<p class="text-muted-foreground">
 							You're signed in as a{" "}

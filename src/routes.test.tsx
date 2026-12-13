@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createRouter, memoryHistory } from "@solidjs/router";
 import { Errored, flush, Loading } from "solid-js";
 import { captureArtifact, expectNoDiagnostics } from "@solidjs/diagnostics";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Toaster } from "@/components/ui/sonner";
+import { AuthError } from "@/lib/auth/errors";
 import { AppProviders } from "@/components/AppProviders";
 import { defaultFixtures } from "@/lib/api/fixtures";
 import type { WaypointApi } from "@/lib/api";
@@ -13,6 +15,7 @@ import {
 	demoShipperSession,
 	newGoogleUserSession,
 } from "@/lib/auth/mock";
+import { PROFILE_NAME_MAX, PROFILE_ORG_MAX } from "@/lib/constants";
 import type { Session } from "@/lib/domain";
 import { Router as AppRouter } from "@/router";
 
@@ -24,8 +27,15 @@ function renderAt(
 		/** `null` starts signed out. Defaults to the demo shipper. */
 		session?: Session | null;
 		googleSession?: Session;
+		/** Receives the mock auth client, e.g. to spy on it. */
+		patchAuth?: (auth: ReturnType<typeof createMockAuth>) => void;
 	} = {},
 ) {
+	const auth = createMockAuth(
+		opts.session === undefined ? demoShipperSession : opts.session,
+		{ latencyMs: 0, googleSession: opts.googleSession },
+	);
+	opts.patchAuth?.(auth);
 	const Router = createRouter({
 		...AppRouter.config,
 		history: memoryHistory(url),
@@ -33,11 +43,9 @@ function renderAt(
 	render(() => (
 		<AppProviders
 			api={opts.api ?? createMockApi(defaultFixtures, { latencyMs: 0 })}
-			auth={createMockAuth(
-				opts.session === undefined ? demoShipperSession : opts.session,
-				{ latencyMs: 0, googleSession: opts.googleSession },
-			)}
+			auth={auth}
 		>
+			<Toaster />
 			<Router>
 				{(props) => (
 					<Errored fallback={(err) => <p>error: {String(err())}</p>}>
@@ -319,6 +327,146 @@ describe("sign-in routes", () => {
 	});
 });
 
+describe("/account", () => {
+	it("signed out signs in and comes back to /account", async () => {
+		renderAt("/account", { session: null, googleSession: demoDriverSession });
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Continue with Google" }),
+		);
+		expect(
+			await screen.findByRole("heading", { name: "Account" }),
+		).toBeTruthy();
+		expect(screen.getByLabelText("Display name")).toBeTruthy();
+	});
+
+	it("with no role goes to welcome", async () => {
+		renderAt("/account", { session: newGoogleUserSession });
+		expect(await screen.findByText("Welcome, New user")).toBeTruthy();
+	});
+
+	it("shows a shipper their email, role and link", async () => {
+		renderAt("/account", {
+			session: { ...demoShipperSession, email: "s@example.com" },
+		});
+		expect(await screen.findByText("s@example.com")).toBeTruthy();
+		expect(screen.getByText("Shipper")).toBeTruthy();
+		expect(screen.getByText("Linked to shipper S-01")).toBeTruthy();
+		expect(
+			screen.getByText("Chosen when you joined. Ask us if it needs to change."),
+		).toBeTruthy();
+	});
+
+	it("shows a driver their link, and a dash without an email", async () => {
+		renderAt("/account", { session: demoDriverSession });
+		expect(await screen.findByText("Linked to driver D-01")).toBeTruthy();
+		expect(screen.getByText("—")).toBeTruthy();
+	});
+
+	it("says when the account isn't linked", async () => {
+		renderAt("/account", {
+			session: { ...demoDriverSession, driverId: undefined },
+		});
+		expect(
+			await screen.findByText(
+				"Not linked yet. An admin links your account to your driver or shipper record.",
+			),
+		).toBeTruthy();
+	});
+
+	it("saves only the changed field and updates the header", async () => {
+		let spy!: ReturnType<typeof vi.spyOn>;
+		renderAt("/account", {
+			patchAuth: (a) => {
+				spy = vi.spyOn(a, "updateProfile");
+			},
+		});
+		const name = (await screen.findByLabelText(
+			"Display name",
+		)) as HTMLInputElement;
+		fireEvent.input(name, { target: { value: "  New Name  " } });
+		flush();
+		const save = screen.getByRole("button", {
+			name: "Save changes",
+		}) as HTMLButtonElement;
+		await waitFor(() => expect(save.disabled).toBe(false));
+		fireEvent.click(save);
+		expect(
+			await screen.findByRole("button", { name: "Account menu, New Name" }),
+		).toBeTruthy();
+		expect(await screen.findByText("Saved.")).toBeTruthy();
+		expect(spy).toHaveBeenCalledWith({ displayName: "New Name" });
+		await waitFor(() => expect(save.disabled).toBe(true));
+	});
+
+	it("submits with Enter", async () => {
+		renderAt("/account");
+		const org = (await screen.findByLabelText(
+			"Organisation",
+		)) as HTMLInputElement;
+		fireEvent.input(org, { target: { value: "Other farm" } });
+		flush();
+		fireEvent.submit(org.closest("form")!);
+		expect(await screen.findByText("Saved.")).toBeTruthy();
+	});
+
+	it("disables Save when unchanged or blank, and flags long values", async () => {
+		renderAt("/account");
+		const name = (await screen.findByLabelText(
+			"Display name",
+		)) as HTMLInputElement;
+		const org = screen.getByLabelText("Organisation") as HTMLInputElement;
+		const save = screen.getByRole("button", {
+			name: "Save changes",
+		}) as HTMLButtonElement;
+		expect(save.disabled).toBe(true);
+		fireEvent.input(name, { target: { value: "   " } });
+		flush();
+		await waitFor(() => expect(save.disabled).toBe(true));
+		expect(screen.getByText("Enter your name.")).toBeTruthy();
+		fireEvent.input(name, {
+			target: { value: "x".repeat(PROFILE_NAME_MAX + 1) },
+		});
+		flush();
+		expect(
+			await screen.findByText(`Use ${PROFILE_NAME_MAX} characters or fewer.`),
+		).toBeTruthy();
+		expect(save.disabled).toBe(true);
+		fireEvent.input(name, {
+			target: { value: demoShipperSession.displayName },
+		});
+		fireEvent.input(org, {
+			target: { value: "y".repeat(PROFILE_ORG_MAX + 1) },
+		});
+		flush();
+		expect(
+			await screen.findByText(`Use ${PROFILE_ORG_MAX} characters or fewer.`),
+		).toBeTruthy();
+		expect(save.disabled).toBe(true);
+	});
+
+	it("shows a failure and keeps the typed value", async () => {
+		renderAt("/account", {
+			patchAuth: (a) => {
+				a.updateProfile = async () => {
+					throw new AuthError("unknown", "Server is down.");
+				};
+			},
+		});
+		const name = (await screen.findByLabelText(
+			"Display name",
+		)) as HTMLInputElement;
+		fireEvent.input(name, { target: { value: "Typed" } });
+		flush();
+		const save = screen.getByRole("button", { name: "Save changes" });
+		await waitFor(() =>
+			expect((save as HTMLButtonElement).disabled).toBe(false),
+		);
+		fireEvent.click(save);
+		expect(await screen.findByText("Server is down.")).toBeTruthy();
+		expect(name.value).toBe("Typed");
+	});
+});
+
 describe("reactivity diagnostics", () => {
 	const cases: [string, () => Promise<unknown>, (Session | null)?][] = [
 		["/", () => screen.findByRole("log")],
@@ -335,6 +483,7 @@ describe("reactivity diagnostics", () => {
 			() => screen.findByText("Sign-in didn't finish"),
 			null,
 		],
+		["/account", () => screen.findByLabelText("Display name")],
 		["/no/such/page", () => screen.findByText("Page Not Found")],
 	];
 	it("/driver as a shipper emits none", async () => {

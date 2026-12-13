@@ -24,8 +24,8 @@ const SIGN_OUT_FAILED = "We couldn't sign you out. Please try again.";
  * The account menu in the site header: avatar and name as the trigger, then a
  * read-only summary of who is signed in and "Sign out".
  *
- * To add an item (step 9 adds "Account"): put another `DropdownMenuItem`
- * inside the `DropdownMenuGroup` below, above the separator.
+ * To add an item: put another `DropdownMenuItem` in the second
+ * `DropdownMenuGroup`, above "Sign out".
  */
 export function UserMenu() {
 	const session = useSession();
@@ -109,7 +109,13 @@ export function UserMenu() {
 						</DropdownMenuGroup>
 						<DropdownMenuSeparator />
 						<DropdownMenuGroup>
-							{/* Step 9: the "Account" item (link to paths.account()) goes here. */}
+							<DropdownMenuItem
+								value="account"
+								class="min-h-11 text-sm"
+								onSelect={() => navigate(paths.account())}
+							>
+								Account
+							</DropdownMenuItem>
 							<DropdownMenuItem
 								value="sign-out"
 								class="min-h-11 text-sm"

@@ -17,7 +17,8 @@ export interface NavItem {
 
 /** The shared site layout: a full-width header, then the page for one role. */
 export function AreaLayout(props: {
-	role: Role;
+	/** Omit to allow any signed-in user with a role. */
+	role?: Role;
 	label: string;
 	nav?: NavItem[];
 	children: JSX.Element;

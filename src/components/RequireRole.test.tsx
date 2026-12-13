@@ -11,14 +11,14 @@ import {
 import type { Session } from "@/lib/domain";
 import { RequireRole } from "./RequireRole";
 
-function setup(session: Session | null) {
+function setup(session: Session | null, anyRole = false) {
 	const auth = createMockAuth(session, { latencyMs: 0 });
 	const Router = createRouter({
 		routes: [
 			{
 				path: "/driver",
 				component: () => (
-					<RequireRole role="driver">
+					<RequireRole role={anyRole ? undefined : "driver"}>
 						<p>secret view</p>
 					</RequireRole>
 				),
@@ -80,6 +80,24 @@ describe("RequireRole", () => {
 		auth.setSession(null);
 		flush();
 		expect(await screen.findByText("login page")).toBeTruthy();
+		expect(screen.queryByText("secret view")).toBeNull();
+	});
+});
+
+describe("RequireRole without a role", () => {
+	it("renders children for any role", async () => {
+		setup(demoShipperSession, true);
+		expect(await screen.findByText("secret view")).toBeTruthy();
+	});
+
+	it("sends a signed-out user to login", async () => {
+		setup(null, true);
+		expect(await screen.findByText("login page")).toBeTruthy();
+	});
+
+	it("sends a user with no role to welcome", async () => {
+		setup({ ...demoDriverSession, role: null }, true);
+		expect(await screen.findByText("welcome page")).toBeTruthy();
 		expect(screen.queryByText("secret view")).toBeNull();
 	});
 });

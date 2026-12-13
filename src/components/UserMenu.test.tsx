@@ -22,6 +22,7 @@ function setup(
 	const Router = createRouter({
 		routes: [
 			{ path: "/driver", component: () => <UserMenu /> },
+			{ path: "/account", component: () => <p>account page</p> },
 			{ path: "/login", component: () => <p>login page</p> },
 		],
 		history: memoryHistory("/driver"),
@@ -89,8 +90,8 @@ describe("UserMenu content", () => {
 			screen.getByRole("menuitem", { name: "Sign out", hidden: true }),
 		).toBeTruthy();
 		expect(
-			screen.queryByRole("menuitem", { name: /account/i, hidden: true }),
-		).toBeNull();
+			screen.getByRole("menuitem", { name: "Account", hidden: true }),
+		).toBeTruthy();
 	});
 
 	it("hides an empty org", async () => {
@@ -133,5 +134,16 @@ describe("UserMenu sign out", () => {
 			expect(item.getAttribute("aria-disabled")).not.toBe("true");
 		});
 		expect(screen.queryByText("login page")).toBeNull();
+	});
+});
+
+describe("UserMenu account", () => {
+	it("Account opens the account page", async () => {
+		setup(base);
+		await openMenu(base.displayName);
+		fireEvent.click(
+			await screen.findByRole("menuitem", { name: "Account", hidden: true }),
+		);
+		expect(await screen.findByText("account page")).toBeTruthy();
 	});
 });
