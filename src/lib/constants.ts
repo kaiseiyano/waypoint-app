@@ -34,7 +34,9 @@ export const MAP_DEFAULT_CENTER: [number, number] = [137.85, 37.25];
 /** Map zoom when there are no stops; shows Hokuriku from Kanazawa to Niigata. */
 export const MAP_DEFAULT_ZOOM = 7;
 /** Padding in px around the stops when the map is fitted to them. */
-export const MAP_FIT_PADDING_PX = 48;
+export const MAP_FIT_PADDING_PX = 40;
+/** Length of the animated refit when the stops change (skipped under reduced motion). */
+export const MAP_REFIT_DURATION_MS = 600;
 /** Smallest width and height, in degrees, of the box fitted to the stops, so one stop does not zoom all the way in. */
 export const MAP_MIN_BOUNDS_SPAN_DEG = 0.05;
 /** GSI pale raster tile URL template (XYZ). */

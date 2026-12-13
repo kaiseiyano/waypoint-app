@@ -1,5 +1,6 @@
 import { Title } from "@solidjs/meta";
 import { Errored, Loading, Show } from "solid-js";
+import { MapLegend } from "@/components/MapLegend";
 import { PageHeader } from "@/components/PageHeader";
 import { Placeholder } from "@/components/Placeholder";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -29,6 +30,7 @@ function TripStops(props: { tripId: string }) {
 					Route
 				</h2>
 				<TripMap stops={stops()} />
+				<MapLegend stops={stops()} />
 			</section>
 			<section aria-labelledby="todays-stops" class="flex flex-col gap-2">
 				<h2 id="todays-stops" class="text-base font-medium">

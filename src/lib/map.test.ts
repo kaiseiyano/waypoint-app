@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { MAP_MIN_BOUNDS_SPAN_DEG } from "./constants";
 import type { Stop } from "./domain";
 import { defaultFixtures } from "./api/fixtures";
-import { routePath, stopMarkers, stopsBounds } from "./map";
+import {
+	MARKER_NUDGE_PX,
+	routePath,
+	routeSummary,
+	stopMarkers,
+	stopsBounds,
+} from "./map";
 
 const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
 
@@ -93,7 +99,7 @@ describe("map", () => {
 	it("fills marker fields", () => {
 		const markers = stopMarkers(t112);
 		const m = markers[1]!;
-		expect(m).toEqual({
+		expect(m).toMatchObject({
 			id: "ST-112-2",
 			position: [137.341, 36.765],
 			sequence: 2,
@@ -104,6 +110,7 @@ describe("map", () => {
 			labelSide: "right",
 			labelVertical: "top",
 		});
+		expect(m.pixelOffset).toHaveLength(2);
 		expect(markers[0]!.addedByMatching).toBe(false);
 	});
 
@@ -127,5 +134,39 @@ describe("map", () => {
 	it("labels a lone stop without throwing", () => {
 		expect(stopMarkers([stop("a", 1, [137, 36])])).toHaveLength(1);
 		expect(stopMarkers([])).toEqual([]);
+	});
+
+	it("pushes the close markers 2 and 3 apart, away from each other, and leaves the rest", () => {
+		const m = stopMarkers(t112);
+		// 3 (Uozu) is north-east of 2 (Hakusan): 2 moves south-west, 3 north-east.
+		expect(m[1]!.pixelOffset[0]).toBeLessThan(0);
+		expect(m[1]!.pixelOffset[1]).toBeGreaterThan(0);
+		expect(m[2]!.pixelOffset[0]).toBeGreaterThan(0);
+		expect(m[2]!.pixelOffset[1]).toBeLessThan(0);
+		for (const i of [1, 2]) {
+			expect(Math.hypot(...m[i]!.pixelOffset)).toBeCloseTo(MARKER_NUDGE_PX);
+		}
+		for (const i of [0, 3, 4]) expect(m[i]!.pixelOffset).toEqual([0, 0]);
+	});
+
+	it("separates markers at the same place vertically", () => {
+		const m = stopMarkers([
+			stop("a", 1, [137, 36]),
+			stop("b", 2, [137, 36]),
+			stop("c", 3, [139, 38]),
+		]);
+		expect(m[0]!.pixelOffset).toEqual([0, -MARKER_NUDGE_PX]);
+		expect(m[1]!.pixelOffset).toEqual([0, MARKER_NUDGE_PX]);
+	});
+
+	it("summarises the route for screen readers", () => {
+		expect(routeSummary(t112)).toBe(
+			"5 stops, Kanazawa depot to Niigata produce market, 2 added by matching.",
+		);
+		expect(routeSummary(t112.filter((s) => !s.addedByMatching))).toBe(
+			"3 stops, Kanazawa depot to Niigata produce market.",
+		);
+		expect(routeSummary([stop("a", 1, [1, 1])])).toBe("1 stop, Place a.");
+		expect(routeSummary([])).toBe("No stops.");
 	});
 });

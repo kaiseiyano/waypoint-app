@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultFixtures } from "./api/fixtures";
 import { buildTripLayers } from "./map-layers";
 import { stopMarkerColor } from "./map-colors";
-import { routePath, stopMarkers } from "./map";
+import { routePath } from "./map";
 
 const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
 
@@ -16,8 +16,8 @@ describe("buildTripLayers", () => {
 		expect(buildTripLayers(t112).map((l) => l.id)).toEqual([
 			"route-casing",
 			"route",
-			"stops",
-			"stop-numbers",
+			"stop-badges",
+			"stop-endpoint-badges",
 			"place-names",
 		]);
 	});
@@ -31,31 +31,49 @@ describe("buildTripLayers", () => {
 		);
 	});
 
-	it("fills markers with stopMarkerColor", () => {
-		const layer = byId("stops");
-		const markers = stopMarkers(t112);
-		expect(layer.props.data).toEqual(markers);
-		expect(layer.props.data.map(layer.props.getFillColor)).toEqual(
-			markers.map(stopMarkerColor),
-		);
+	it("draws every marker once on a badge filled with stopMarkerColor", () => {
+		const round = byId("stop-badges").props;
+		const ends = byId("stop-endpoint-badges").props;
+		expect(round.data.map((m: any) => m.sequence)).toEqual([2, 3, 4]);
+		expect(ends.data.map((m: any) => m.sequence)).toEqual([1, 5]);
+		for (const p of [round, ends]) {
+			expect(p.data.map(p.getBackgroundColor)).toEqual(
+				p.data.map(stopMarkerColor),
+			);
+			expect(p.background).toBe(true);
+			expect(p.characterSet).toBe("auto");
+		}
+		// Start and end are squares, the rest round: shape as well as colour.
+		expect(ends.backgroundBorderRadius).toBe(0);
+		expect(round.backgroundBorderRadius).toBeGreaterThan(0);
 	});
 
-	it("draws numbers and names with characterSet auto", () => {
-		const numbers = byId("stop-numbers").props;
+	it("draws numbers and names with characterSet auto, and a plus before added names", () => {
+		const badges = byId("stop-badges").props;
 		const names = byId("place-names").props;
-		expect(numbers.characterSet).toBe("auto");
 		expect(names.characterSet).toBe("auto");
-		expect(numbers.data.map(numbers.getText)).toEqual([
-			"1",
-			"2",
-			"3",
-			"4",
-			"5",
+		expect(badges.data.map(badges.getText)).toEqual(["2", "3", "4"]);
+		expect(names.data.map(names.getText)).toEqual([
+			"Kanazawa depot",
+			"+ Hakusan base (Namerikawa)",
+			"+ Uozu",
+			"Nagaoka",
+			"Niigata produce market",
 		]);
-		expect(names.data.map(names.getText)).toEqual(
-			stopMarkers(t112).map((m) => m.name),
-		);
 		expect(names.fontSettings).toEqual({ sdf: true });
+		expect(names.getSize).toBeGreaterThanOrEqual(16);
+		expect(badges.getSize).toBeGreaterThanOrEqual(16);
+		expect(names.maxWidth).toBeGreaterThan(0);
+	});
+
+	it("shifts badges and names by the marker's pixel offset", () => {
+		const badges = byId("stop-badges").props;
+		const names = byId("place-names").props;
+		const [m2] = badges.data;
+		expect(badges.getPixelOffset(m2)).toEqual(m2.pixelOffset);
+		const [x, y] = names.getPixelOffset(m2);
+		expect(x).toBeGreaterThan(m2.pixelOffset[0]);
+		expect(y).toBe(m2.pixelOffset[1]);
 	});
 
 	it("puts names on the label side", () => {
@@ -73,7 +91,7 @@ describe("buildTripLayers", () => {
 		expect(byIdOf([], "route").props.data).toEqual([]);
 		const one = buildTripLayers(t112.slice(0, 1));
 		expect(one.find((l) => l.id === "route")!.props.data).toEqual([]);
-		expect(one.find((l) => l.id === "stops")!.props.data).toHaveLength(1);
+		expect(one.find((l) => l.id === "stop-badges")!.props.data).toHaveLength(1);
 	});
 });
 

@@ -20,6 +20,8 @@ export interface StopMarker {
 	labelSide: LabelSide;
 	/** Where the place name sits vertically. Close neighbours on the same side get "top" (below) and "bottom" (above) so their names don't overlap. */
 	labelVertical: LabelVertical;
+	/** Screen-space shift [x, y] in pixels (y points down) that spreads markers whose centres would overlap at the fitted zoom. [0, 0] for a marker with no close neighbour. The layers draw the badge and its name this far from the true position. */
+	pixelOffset: [number, number];
 }
 
 export type LabelSide = "left" | "right";
@@ -27,6 +29,11 @@ export type LabelVertical = "top" | "center" | "bottom";
 
 /** Two markers closer than this share of the bounds' span (both axes) count as close for label placement. */
 const CLOSE_SHARE = 0.1;
+
+/** Two markers closer than this share of the bounds' span (distance across both axes) get pushed apart on screen. At the fitted zoom of T-112 this is about 30 px or less on a phone. */
+const NUDGE_SHARE = 0.08;
+/** How far a crowded marker moves away from each close neighbour, in pixels. Two badges 11 px apart (stops 2 and 3 on a phone) end up about 35 px apart, more than one badge wide. */
+export const MARKER_NUDGE_PX = 12;
 
 /** Copy of the stops ordered by sequence, then id. The input is not changed. */
 function sortStops(stops: Stop[]): Stop[] {
@@ -56,6 +63,33 @@ export function stopMarkers(stops: Stop[]): StopMarker[] {
 	);
 	return sorted.map((s, i) => {
 		const [lng, lat] = s.place.lngLat;
+		let ox = 0;
+		let oy = 0;
+		sorted.forEach((o, j) => {
+			if (j === i) return;
+			const dLng = o.place.lngLat[0] - lng;
+			const dLat = o.place.lngLat[1] - lat;
+			if (Math.hypot(dLng / spanLng, dLat / spanLat) >= NUDGE_SHARE) return;
+			// Away from the neighbour in screen terms: east is +x, north is -y.
+			let vx = -dLng * Math.cos((lat * Math.PI) / 180);
+			let vy = dLat;
+			const len = Math.hypot(vx, vy);
+			if (len < 1e-9) {
+				// Same place: the earlier stop goes up, the later one down.
+				vx = 0;
+				vy = j > i ? -1 : 1;
+			} else {
+				vx /= len;
+				vy /= len;
+			}
+			ox += vx * MARKER_NUDGE_PX;
+			oy += vy * MARKER_NUDGE_PX;
+		});
+		const mag = Math.hypot(ox, oy);
+		if (mag > MARKER_NUDGE_PX) {
+			ox = (ox / mag) * MARKER_NUDGE_PX;
+			oy = (oy / mag) * MARKER_NUDGE_PX;
+		}
 		let above = false;
 		let below = false;
 		sorted.forEach((o, j) => {
@@ -79,6 +113,7 @@ export function stopMarkers(stops: Stop[]): StopMarker[] {
 			addedByMatching: s.addedByMatching,
 			labelSide: sides[i],
 			labelVertical,
+			pixelOffset: [ox, oy],
 		};
 	});
 }
@@ -112,4 +147,17 @@ export function stopsBounds(stops: Stop[]): MapBounds | null {
 		[west, south],
 		[east, north],
 	];
+}
+
+/** One sentence for screen readers: "5 stops, Kanazawa depot to Niigata produce market, 2 added by matching". */
+export function routeSummary(stops: Stop[]): string {
+	if (stops.length === 0) return "No stops.";
+	const sorted = sortStops(stops);
+	const count = `${sorted.length} ${sorted.length === 1 ? "stop" : "stops"}`;
+	const first = sorted[0].place.name;
+	const last = sorted[sorted.length - 1].place.name;
+	const parts = [count, sorted.length > 1 ? `${first} to ${last}` : first];
+	const added = sorted.filter((s) => s.addedByMatching).length;
+	if (added > 0) parts.push(`${added} added by matching`);
+	return `${parts.join(", ")}.`;
 }

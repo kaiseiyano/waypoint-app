@@ -96,3 +96,44 @@
 	font-size: 1rem;
 	line-height: 1.5rem;
 }
+
+/*
+ * Driver map controls (MapLibre). maplibre-gl.css is loaded later by an import(),
+ * so these use higher specificity (a parent class) instead of relying on order.
+ * Zoom buttons and the attribution toggle get 44px touch targets; corners are
+ * square to match the Lyra style. The attribution stays small and semi-transparent.
+ */
+.trip-map .maplibregl-ctrl-group {
+	border-radius: 0;
+	border: 1px solid var(--field-border);
+	box-shadow: none;
+}
+.trip-map .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in,
+.trip-map .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out {
+	width: 44px;
+	height: 44px;
+}
+.trip-map .maplibregl-ctrl-group button + button {
+	border-top-color: var(--field-border);
+}
+.trip-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+	font-size: 0.75rem;
+	line-height: 1.25rem;
+	color: var(--foreground);
+	background: rgb(255 255 255 / 0.8);
+}
+.trip-map .maplibregl-ctrl-attrib.maplibregl-compact {
+	min-height: 44px;
+	min-width: 44px;
+	border-radius: 0;
+}
+.trip-map
+	.maplibregl-ctrl-attrib.maplibregl-compact
+	.maplibregl-ctrl-attrib-button {
+	width: 44px;
+	height: 44px;
+	border-radius: 0;
+}
+.trip-map .maplibregl-ctrl-attrib a {
+	text-decoration: underline;
+}

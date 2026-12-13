@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
 		remove: ReturnType<typeof vi.fn>;
 	}[],
 	overlays: [] as { props: unknown; setProps: ReturnType<typeof vi.fn> }[],
+	navs: [] as { options: unknown }[],
 	throwOnNew: false,
 }));
 
@@ -18,6 +19,7 @@ vi.mock("maplibre-gl", () => {
 		addControl = vi.fn();
 		fitBounds = vi.fn();
 		on = vi.fn();
+		handlers: Record<string, (e: unknown) => void> = {};
 		remove = vi.fn();
 		touchZoomRotate = { disableRotation: vi.fn() };
 		constructor(options: Record<string, any>) {
@@ -26,7 +28,18 @@ vi.mock("maplibre-gl", () => {
 			h.instances.push(this);
 		}
 	}
-	return { default: { Map: FakeMap }, Map: FakeMap };
+	class FakeNav {
+		options: unknown;
+		constructor(options: unknown) {
+			this.options = options;
+			h.navs.push(this);
+		}
+	}
+	return {
+		default: { Map: FakeMap, NavigationControl: FakeNav },
+		Map: FakeMap,
+		NavigationControl: FakeNav,
+	};
 });
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("@deck.gl/mapbox", () => ({
@@ -50,6 +63,7 @@ import {
 	MAP_DEFAULT_CENTER,
 	MAP_DEFAULT_ZOOM,
 	MAP_FIT_PADDING_PX,
+	MAP_REFIT_DURATION_MS,
 } from "@/lib/constants";
 import { stopsBounds } from "@/lib/map";
 import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
@@ -58,6 +72,7 @@ import { TripMap } from "./TripMap";
 beforeEach(() => {
 	h.instances.length = 0;
 	h.overlays.length = 0;
+	h.navs.length = 0;
 	h.throwOnNew = false;
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -91,7 +106,11 @@ describe("TripMap", () => {
 		await waitFor(() =>
 			expect(h.instances[0].fitBounds).toHaveBeenCalledWith(
 				stopsBounds(fewer),
-				{ padding: MAP_FIT_PADDING_PX, animate: false },
+				{
+					padding: MAP_FIT_PADDING_PX,
+					animate: true,
+					duration: MAP_REFIT_DURATION_MS,
+				},
 			),
 		);
 		expect(h.overlays[0].setProps).toHaveBeenLastCalledWith({
@@ -140,5 +159,79 @@ describe("TripMap", () => {
 		await waitFor(() => expect(h.instances).toHaveLength(1));
 		unmount();
 		expect(h.instances[0].remove).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not animate the refit under reduced motion", async () => {
+		const mm = vi.fn().mockReturnValue({ matches: true });
+		vi.stubGlobal("matchMedia", mm);
+		window.matchMedia = mm as unknown as typeof window.matchMedia;
+		try {
+			const [stops, setStops] = createSignal(t112);
+			render(() => <TripMap stops={stops()} />);
+			await waitFor(() => expect(h.overlays[0]?.setProps).toHaveBeenCalled());
+			setStops(t112.slice(0, 2));
+			flush();
+			await waitFor(() =>
+				expect(h.instances[0].fitBounds).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({ animate: false }),
+				),
+			);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it("uses cooperative gestures and a zoom-only navigation control", async () => {
+		render(() => <TripMap stops={t112} />);
+		await waitFor(() => expect(h.instances).toHaveLength(1));
+		expect(h.instances[0].options.cooperativeGestures).toBe(true);
+		await waitFor(() => expect(h.navs).toHaveLength(1));
+		expect(h.navs[0].options).toEqual({ showCompass: false });
+		expect(h.instances[0].addControl).toHaveBeenCalledWith(
+			h.navs[0],
+			"bottom-right",
+		);
+	});
+
+	it("describes the route for screen readers", async () => {
+		render(() => <TripMap stops={t112} />);
+		const region = screen.getByRole("region", { name: "Route map" });
+		const id = region.getAttribute("aria-describedby")!;
+		expect(document.getElementById(id)!.textContent).toBe(
+			"5 stops, Kanazawa depot to Niigata produce market, 2 added by matching.",
+		);
+	});
+
+	it("offers Show whole route only after the driver moves the map", async () => {
+		render(() => <TripMap stops={t112} />);
+		await waitFor(() => expect(h.instances).toHaveLength(1));
+		await waitFor(() => expect(h.instances[0].on).toHaveBeenCalled());
+		expect(
+			screen.queryByRole("button", { name: "Show whole route" }),
+		).toBeNull();
+		const call = h.instances[0].on.mock.calls.find(
+			(c) => c[0] === "movestart",
+		)!;
+		// A programmatic move has no originalEvent: no button.
+		call[1]({});
+		flush();
+		expect(
+			screen.queryByRole("button", { name: "Show whole route" }),
+		).toBeNull();
+		call[1]({ originalEvent: {} });
+		const button = await screen.findByRole("button", {
+			name: "Show whole route",
+		});
+		button.click();
+		expect(h.instances[0].fitBounds).toHaveBeenCalledWith(
+			stopsBounds(t112),
+			expect.objectContaining({ padding: MAP_FIT_PADDING_PX }),
+		);
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("button", { name: "Show whole route" }),
+			).toBeNull(),
+		);
 	});
 });

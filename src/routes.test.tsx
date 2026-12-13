@@ -34,7 +34,12 @@ vi.mock("maplibre-gl", () => {
 		on() {}
 		remove() {}
 	}
-	return { default: { Map: FakeMap }, Map: FakeMap };
+	class FakeNav {}
+	return {
+		default: { Map: FakeMap, NavigationControl: FakeNav },
+		Map: FakeMap,
+		NavigationControl: FakeNav,
+	};
 });
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("@deck.gl/mapbox", () => ({
