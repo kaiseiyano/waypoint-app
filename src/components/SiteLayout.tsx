@@ -36,29 +36,37 @@ function SessionLink() {
 export function SiteLayout(props: { children: JSX.Element }) {
 	return (
 		<div class="flex min-h-dvh flex-col">
-			<header class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
-				<a href={paths()} class="text-sm font-medium">
-					{APP_NAME}
-				</a>
-				<nav aria-label="Site" class="flex flex-wrap gap-1">
-					<a href={paths.pricing()} class={navLink}>
-						Pricing
+			<header class="border-b">
+				{/* Same max-w-7xl/px-4 box as <main>, so the header lines up with the page below it. */}
+				<div class="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4">
+					<a
+						href={paths()}
+						class="inline-flex min-h-11 items-center text-xl font-semibold tracking-tight"
+					>
+						{APP_NAME}
 					</a>
-				</nav>
-				<div class="ml-auto flex items-center justify-end">
-					<Loading fallback={<span class="text-muted-foreground">…</span>}>
-						<SessionLink />
-					</Loading>
+					<nav aria-label="Site" class="flex flex-wrap gap-1">
+						<a href={paths.pricing()} class={navLink}>
+							Pricing
+						</a>
+					</nav>
+					<div class="ml-auto flex items-center justify-end">
+						<Loading fallback={<span class="text-muted-foreground">…</span>}>
+							<SessionLink />
+						</Loading>
+					</div>
 				</div>
 			</header>
 			<main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
 				{props.children}
 			</main>
-			<footer class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-4 py-2 text-sm">
-				<span class="font-medium">{APP_NAME}</span>
-				<a href={paths.pricing()} class={navLink}>
-					Pricing
-				</a>
+			<footer class="border-t">
+				<div class="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 text-sm">
+					<span class="font-medium">{APP_NAME}</span>
+					<a href={paths.pricing()} class={navLink}>
+						Pricing
+					</a>
+				</div>
 			</footer>
 		</div>
 	);

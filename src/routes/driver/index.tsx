@@ -39,10 +39,10 @@ const SLOT_UPDATES = "lg:col-start-2 lg:row-start-4";
 /**
  * The map is a square on phones (full width, at most 75% of the screen height) and, from lg, as
  * large as fits under the site header and page title without scrolling the page. Past that cap it
- * is wider than tall. 18rem covers the site header, page title, "Route" heading, legend and padding.
+ * is wider than tall. 19rem covers the site header, page title, "Route" heading, legend and padding.
  */
 const MAP_SIZE =
-	"aspect-square min-h-72 max-h-[75dvh] lg:max-h-[max(18rem,calc(100dvh-18rem))]";
+	"aspect-square min-h-72 max-h-[75dvh] lg:max-h-[max(18rem,calc(100dvh-19rem))]";
 
 function TripStops(props: { tripId: string }) {
 	const stops = useStops(() => props.tripId);
