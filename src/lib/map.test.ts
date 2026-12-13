@@ -101,7 +101,31 @@ describe("map", () => {
 			name: "Hakusan base (Namerikawa)",
 			kind: "handover",
 			addedByMatching: true,
+			labelSide: "right",
+			labelVertical: "top",
 		});
 		expect(markers[0]!.addedByMatching).toBe(false);
+	});
+
+	it("puts each label on the side facing the centre of the stops", () => {
+		const sides = stopMarkers(t112).map((m) => [m.name, m.labelSide]);
+		expect(sides).toEqual([
+			["Kanazawa depot", "right"],
+			["Hakusan base (Namerikawa)", "right"],
+			["Uozu", "right"],
+			["Nagaoka", "left"],
+			["Niigata produce market", "left"],
+		]);
+	});
+
+	it("splits the labels of close markers on the same side above and below", () => {
+		const v = stopMarkers(t112).map((m) => m.labelVertical);
+		// Hakusan (2) is south of Uozu (3): Hakusan's name goes below, Uozu's above.
+		expect(v).toEqual(["center", "top", "bottom", "center", "center"]);
+	});
+
+	it("labels a lone stop without throwing", () => {
+		expect(stopMarkers([stop("a", 1, [137, 36])])).toHaveLength(1);
+		expect(stopMarkers([])).toEqual([]);
 	});
 });

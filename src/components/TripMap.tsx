@@ -1,12 +1,16 @@
+import type { Layer } from "@deck.gl/core";
 import type { MapboxOverlay } from "@deck.gl/mapbox";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import {
 	GSI_ATTRIBUTION_HTML,
 	GSI_PALE_TILE_URL,
 	MAP_DEFAULT_CENTER,
 	MAP_DEFAULT_ZOOM,
+	MAP_FIT_PADDING_PX,
 } from "@/lib/constants";
+import type { Stop } from "@/lib/domain";
+import { stopsBounds } from "@/lib/map";
 import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
 import { cn } from "@/lib/utils";
 
@@ -37,29 +41,54 @@ export const MAP_STYLE: StyleSpecification = {
 
 type Status = "loading" | "ready" | "failed";
 
-/** Base map only; the browser-only libraries are imported inside onSettled. */
-export function TripMap(props: { class?: string }) {
+/** Plain copy that reads every field the layers use, so the effect re-runs when a stop changes in place. */
+function copyStops(stops: Stop[]): Stop[] {
+	return stops.map((s) => ({ ...s, place: { ...s.place } }));
+}
+
+/** Today's trip on a base map. The browser-only libraries (and map-layers) are imported inside onSettled. */
+export function TripMap(props: { stops: Stop[]; class?: string }) {
 	let container!: HTMLDivElement;
+	let map: MapLibreMap | undefined;
+	let overlay: MapboxOverlay | undefined;
+	let buildTripLayers: ((stops: Stop[]) => Layer[]) | undefined;
+	let drawn = false;
 	const [status, setStatus] = createSignal<Status>("loading");
+
+	// Sync Solid -> deck.gl. Compute tracks the status and the stops; apply only pushes.
+	createEffect(
+		() => ({ status: status(), stops: copyStops(props.stops) }),
+		({ status, stops }) => {
+			if (status !== "ready" || !map || !overlay || !buildTripLayers) return;
+			overlay.setProps({ layers: buildTripLayers(stops) });
+			const bounds = stopsBounds(stops);
+			// The map starts on the first stops' bounds; only later changes refit.
+			if (drawn && bounds) {
+				map.fitBounds(bounds, { padding: MAP_FIT_PADDING_PX, animate: false });
+			}
+			drawn = true;
+		},
+	);
 
 	onSettled(() => {
 		let disposed = false;
-		let map: MapLibreMap | undefined;
-		let overlay: MapboxOverlay | undefined;
 
 		void (async () => {
 			try {
-				const [maplibre, deck] = await Promise.all([
+				const [maplibre, deck, layers] = await Promise.all([
 					import("maplibre-gl"),
 					import("@deck.gl/mapbox"),
+					import("@/lib/map-layers"),
 					import("maplibre-gl/dist/maplibre-gl.css"),
 				]);
 				if (disposed) return;
+				const bounds = stopsBounds(props.stops);
 				const m = new maplibre.Map({
 					container,
 					style: MAP_STYLE,
-					center: MAP_DEFAULT_CENTER,
-					zoom: MAP_DEFAULT_ZOOM,
+					...(bounds
+						? { bounds, fitBoundsOptions: { padding: MAP_FIT_PADDING_PX } }
+						: { center: MAP_DEFAULT_CENTER, zoom: MAP_DEFAULT_ZOOM }),
 					bearing: 0,
 					pitch: 0,
 					dragRotate: false,
@@ -75,6 +104,7 @@ export function TripMap(props: { class?: string }) {
 					console.warn("Map error", e.error);
 				});
 				overlay = new deck.MapboxOverlay({ layers: [] });
+				buildTripLayers = layers.buildTripLayers;
 				m.addControl(overlay);
 				setStatus("ready");
 			} catch (err) {

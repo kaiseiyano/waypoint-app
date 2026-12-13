@@ -5,9 +5,10 @@ const h = vi.hoisted(() => ({
 	instances: [] as {
 		options: Record<string, any>;
 		addControl: ReturnType<typeof vi.fn>;
+		fitBounds: ReturnType<typeof vi.fn>;
 		remove: ReturnType<typeof vi.fn>;
 	}[],
-	overlays: [] as { props: unknown }[],
+	overlays: [] as { props: unknown; setProps: ReturnType<typeof vi.fn> }[],
 	throwOnNew: false,
 }));
 
@@ -15,6 +16,7 @@ vi.mock("maplibre-gl", () => {
 	class FakeMap {
 		options: Record<string, any>;
 		addControl = vi.fn();
+		fitBounds = vi.fn();
 		on = vi.fn();
 		remove = vi.fn();
 		touchZoomRotate = { disableRotation: vi.fn() };
@@ -30,6 +32,7 @@ vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
 vi.mock("@deck.gl/mapbox", () => ({
 	MapboxOverlay: class {
 		props: unknown;
+		setProps = vi.fn();
 		constructor(props: unknown) {
 			this.props = props;
 			h.overlays.push(this);
@@ -37,7 +40,18 @@ vi.mock("@deck.gl/mapbox", () => ({
 	},
 }));
 
-import { MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM } from "@/lib/constants";
+vi.mock("@/lib/map-layers", () => ({
+	buildTripLayers: (stops: unknown[]) => [{ id: "fake", count: stops.length }],
+}));
+
+import { createSignal, flush } from "solid-js";
+import { defaultFixtures } from "@/lib/api/fixtures";
+import {
+	MAP_DEFAULT_CENTER,
+	MAP_DEFAULT_ZOOM,
+	MAP_FIT_PADDING_PX,
+} from "@/lib/constants";
+import { stopsBounds } from "@/lib/map";
 import { MAP_BACKGROUND_CSS } from "@/lib/map-colors";
 import { TripMap } from "./TripMap";
 
@@ -48,9 +62,47 @@ beforeEach(() => {
 	vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
+const t112 = defaultFixtures.stops.filter((s) => s.tripId === "T-112");
+
 describe("TripMap", () => {
+	it("starts fitted to the stops and pushes layers", async () => {
+		render(() => <TripMap stops={t112} />);
+		await waitFor(() => expect(h.instances).toHaveLength(1));
+		const o = h.instances[0].options;
+		expect(o.bounds).toEqual(stopsBounds(t112));
+		expect(o.fitBoundsOptions).toEqual({ padding: MAP_FIT_PADDING_PX });
+		expect(o.center).toBeUndefined();
+		expect(o.zoom).toBeUndefined();
+		await waitFor(() =>
+			expect(h.overlays[0].setProps).toHaveBeenCalledWith({
+				layers: [{ id: "fake", count: 5 }],
+			}),
+		);
+		expect(h.instances[0].fitBounds).not.toHaveBeenCalled();
+	});
+
+	it("refits when the stops change, without recreating the map", async () => {
+		const [stops, setStops] = createSignal(t112);
+		render(() => <TripMap stops={stops()} />);
+		await waitFor(() => expect(h.overlays[0]?.setProps).toHaveBeenCalled());
+		const fewer = t112.slice(0, 2);
+		setStops(fewer);
+		flush();
+		await waitFor(() =>
+			expect(h.instances[0].fitBounds).toHaveBeenCalledWith(
+				stopsBounds(fewer),
+				{ padding: MAP_FIT_PADDING_PX, animate: false },
+			),
+		);
+		expect(h.overlays[0].setProps).toHaveBeenLastCalledWith({
+			layers: [{ id: "fake", count: 2 }],
+		});
+		expect(h.instances).toHaveLength(1);
+		expect(h.overlays).toHaveLength(1);
+	});
+
 	it("shows loading, then creates the map with default view and background first", async () => {
-		render(() => <TripMap />);
+		render(() => <TripMap stops={[]} />);
 		expect(screen.getByText("Loading map…")).toBeTruthy();
 		await waitFor(() => expect(h.instances).toHaveLength(1));
 		const o = h.instances[0].options;
@@ -66,7 +118,7 @@ describe("TripMap", () => {
 	});
 
 	it("adds one deck.gl overlay with no layers", async () => {
-		render(() => <TripMap />);
+		render(() => <TripMap stops={[]} />);
 		await waitFor(() => expect(h.instances).toHaveLength(1));
 		expect(h.overlays).toHaveLength(1);
 		expect(h.overlays[0].props).toEqual({ layers: [] });
@@ -75,7 +127,7 @@ describe("TripMap", () => {
 
 	it("shows the failure message when the map cannot be created", async () => {
 		h.throwOnNew = true;
-		render(() => <TripMap />);
+		render(() => <TripMap stops={[]} />);
 		expect(
 			await screen.findByText(
 				"Map unavailable. Every stop is in the list below.",
@@ -84,7 +136,7 @@ describe("TripMap", () => {
 	});
 
 	it("removes the map on unmount", async () => {
-		const { unmount } = render(() => <TripMap />);
+		const { unmount } = render(() => <TripMap stops={[]} />);
 		await waitFor(() => expect(h.instances).toHaveLength(1));
 		unmount();
 		expect(h.instances[0].remove).toHaveBeenCalledTimes(1);

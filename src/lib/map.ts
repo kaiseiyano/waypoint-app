@@ -16,7 +16,17 @@ export interface StopMarker {
 	name: string;
 	kind: StopKind;
 	addedByMatching: boolean;
+	/** Which side of the marker the place name goes: the side facing the centre of the stops, so it never runs off the map edge. */
+	labelSide: LabelSide;
+	/** Where the place name sits vertically. Close neighbours on the same side get "top" (below) and "bottom" (above) so their names don't overlap. */
+	labelVertical: LabelVertical;
 }
+
+export type LabelSide = "left" | "right";
+export type LabelVertical = "top" | "center" | "bottom";
+
+/** Two markers closer than this share of the bounds' span (both axes) count as close for label placement. */
+const CLOSE_SHARE = 0.1;
 
 /** Copy of the stops ordered by sequence, then id. The input is not changed. */
 function sortStops(stops: Stop[]): Stop[] {
@@ -34,15 +44,43 @@ export function routePath(stops: Stop[]): LngLat[] {
 
 /** One marker per stop, in order. */
 export function stopMarkers(stops: Stop[]): StopMarker[] {
-	return sortStops(stops).map((s) => ({
-		id: s.id,
-		position: s.place.lngLat,
-		sequence: s.sequence,
-		label: String(s.sequence),
-		name: s.place.name,
-		kind: s.kind,
-		addedByMatching: s.addedByMatching,
-	}));
+	const sorted = sortStops(stops);
+	const bounds = stopsBounds(stops);
+	if (!bounds) return [];
+	const [[west, south], [east, north]] = bounds;
+	const midLng = (west + east) / 2;
+	const spanLng = east - west;
+	const spanLat = north - south;
+	const sides = sorted.map((s): LabelSide =>
+		s.place.lngLat[0] < midLng ? "right" : "left",
+	);
+	return sorted.map((s, i) => {
+		const [lng, lat] = s.place.lngLat;
+		let above = false;
+		let below = false;
+		sorted.forEach((o, j) => {
+			if (j === i || sides[j] !== sides[i]) return;
+			const dLng = Math.abs(o.place.lngLat[0] - lng) / spanLng;
+			const dLat = (o.place.lngLat[1] - lat) / spanLat;
+			if (dLng >= CLOSE_SHARE || Math.abs(dLat) >= CLOSE_SHARE) return;
+			// Equal latitudes: the later stop takes the lower label.
+			if (dLat > 0 || (dLat === 0 && j > i)) above = true;
+			else below = true;
+		});
+		const labelVertical: LabelVertical =
+			above && !below ? "top" : below && !above ? "bottom" : "center";
+		return {
+			id: s.id,
+			position: s.place.lngLat,
+			sequence: s.sequence,
+			label: String(s.sequence),
+			name: s.place.name,
+			kind: s.kind,
+			addedByMatching: s.addedByMatching,
+			labelSide: sides[i],
+			labelVertical,
+		};
+	});
 }
 
 /** Box around every stop, widened around its centre to the minimum span. Null when there are no stops. */

@@ -30,13 +30,19 @@ vi.mock("maplibre-gl", () => {
 	class FakeMap {
 		touchZoomRotate = { disableRotation() {} };
 		addControl() {}
+		fitBounds() {}
 		on() {}
 		remove() {}
 	}
 	return { default: { Map: FakeMap }, Map: FakeMap };
 });
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
-vi.mock("@deck.gl/mapbox", () => ({ MapboxOverlay: class {} }));
+vi.mock("@deck.gl/mapbox", () => ({
+	MapboxOverlay: class {
+		setProps() {}
+	},
+}));
+vi.mock("@/lib/map-layers", () => ({ buildTripLayers: () => [] }));
 
 // Same route tree as the app, but on an in-memory history.
 function renderAt(

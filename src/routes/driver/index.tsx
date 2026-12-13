@@ -28,7 +28,7 @@ function TripStops(props: { tripId: string }) {
 				<h2 id="route-map" class="text-base font-medium">
 					Route
 				</h2>
-				<TripMap />
+				<TripMap stops={stops()} />
 			</section>
 			<section aria-labelledby="todays-stops" class="flex flex-col gap-2">
 				<h2 id="todays-stops" class="text-base font-medium">
