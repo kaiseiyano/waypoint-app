@@ -2,10 +2,10 @@
 
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
-- **Driver:** a map and a schedule (coming). Today: the current trip and stop list.
-- **Shipper:** books loads with a form (coming). Today: a chat log of mock messages.
+- **Driver:** gets a map and a schedule (coming). Today: the current trip and stop list.
+- **Shipper:** books loads with a form (coming). Today: a placeholder page showing a log of mock messages.
 
-This is a hackathon prototype. All data is simulated. There is no backend yet. Sign-in is Google through Supabase, or a mock when Supabase is not configured.
+This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings, messages) is still simulated and comes from an in-memory mock.
 
 Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra style), Vitest, oxlint and Prettier. Bun is the package manager. Solid 2.0 differs a lot from Solid 1.x and React: read [`AGENTS.md`](AGENTS.md) before you write components.
 
@@ -17,7 +17,7 @@ cp .env.example .env   # optional: fill in the Supabase values (see below)
 bun run dev            # http://localhost:3000
 ```
 
-Fill in `.env` from the Supabase dashboard (Project Settings → API Keys): the project URL and the **publishable** key. Never use the secret or `service_role` key: `VITE_` vars are shipped to the browser. With the vars unset the app uses mock auth.
+With the Supabase vars empty the app uses mock auth, so it runs with no setup. To use real sign-in, see [Sign-in setup](#sign-in-setup).
 
 | Command                     | What it does                                        |
 | --------------------------- | --------------------------------------------------- |
@@ -45,18 +45,43 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL              | `paths` call               | Shows today                                                                  |
-| ---------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.     |
-| `/shipper`       | `paths.shipper()`          | The shipper's chat log (mock messages). Placeholder for the composer.        |
-| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.  |
-| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).        |
-| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any. |
-| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                  |
-| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.  |
-| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                             |
+| URL              | `paths` call               | Shows today                                                                   |
+| ---------------- | -------------------------- | ----------------------------------------------------------------------------- |
+| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.      |
+| `/shipper`       | `paths.shipper()`          | The shipper's page: a log of mock messages. Placeholder for the booking form. |
+| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.   |
+| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).         |
+| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.  |
+| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                   |
+| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.   |
+| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                              |
 
 Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list, which no area uses today.
+
+## Sign-in setup
+
+Do this once if you are setting up from scratch. Skip it to stay on mock auth.
+
+**1. `.env`.** Copy `.env.example` to `.env` and fill in the project URL and the **publishable** key (Supabase dashboard → Project Settings → API Keys). Never use the secret or `service_role` key: `VITE_` vars are shipped to the browser. Empty values mean mock auth.
+
+**2. Supabase dashboard.**
+
+- Authentication → Providers → Google: enable it and paste the Google client id and secret.
+- Authentication → URL Configuration: set the Site URL, and add the redirect URLs `http://localhost:3000/**` and `https://<deployed-domain>/**`.
+
+**3. Google Cloud.** Create an OAuth client of type Web application. Its authorized redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`. While the consent screen is in Testing, only listed test users can sign in (Google Auth Platform → Audience → Test users). Publish the app to open sign-in to everyone.
+
+**4. Migrations.** With the Supabase CLI:
+
+```bash
+supabase link
+supabase db push --remote   # CLI 3.x targets the local stack unless --remote is passed
+bun run db:types
+```
+
+`supabase start` is only for running a local stack.
+
+**5. Link accounts by hand.** For now, an account is tied to a driver or shipper record in the dashboard: in the `user_access` table set `driver_id` (for example `D-01`) or `shipper_id` (for example `S-01`). To redo the welcome flow for a user, empty that user's `roles`. The app picks up dashboard edits on reload.
 
 ## Project layout
 
@@ -69,8 +94,9 @@ src/
   App.css            Our CSS: Tailwind import, Waypoint tokens, font fallbacks
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
-  components/        Waypoint components (AppProviders, AreaLayout, RequireRole,
-                     TripsTable, StopList, ChatLog, PageHeader, states, Placeholder)
+  components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
+                     AuthCard, GoogleSignInButton, FormError, StopList, ChatLog, PageHeader,
+                     states, Placeholder; TripsTable and NotDesignedYet are unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
     domain.ts        Domain types: Trip, Stop, Booking, Session, Role, ...
@@ -102,7 +128,7 @@ To add a backend:
 2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
 3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
 
-The interface is read-only today. Mutations (approve, confirm booking, snow mode, send message) are added to the interface together with their features, as `action(...)`s in Solid 2.0.
+The interface is read-only today. Mutations (book a load, snow mode, send message) are added to the interface together with their features, as `action(...)`s in Solid 2.0.
 
 ### Auth
 
@@ -123,7 +149,7 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 - `session()` uses `supabase.auth.getSession()`, which reads local storage and waits for the client's own init, including the PKCE `?code=` exchange. It does not re-verify the token on the server, which is fine for UI because row level security guards the data. It then reads the user's `profiles` and `user_access` rows and maps them to a `Session` (`toSession`).
 - `onChange` forwards `onAuthStateChange`, filtered: `INITIAL_SESSION` and `TOKEN_REFRESHED` are ignored, `SIGNED_IN` only counts when the user id changed (supabase-js re-emits it for the same user, for example on tab focus), and `SIGNED_OUT` and `USER_UPDATED` always count. Notifications go out on `setTimeout(0)` because calling Supabase inside the callback deadlocks. `chooseRole` and `updateProfile` notify themselves, since no auth event fires for them.
 - Google sign-in redirects to `<origin>/auth/callback?next=<safe path>` (`AUTH_CALLBACK_PATH`), with `prompt=select_account`. The callback page reads `next`, passes it through `safeNextPath` and navigates there.
-- Dashboard settings it relies on: the Google provider is enabled, the Site URL is set, and the redirect URLs allow `<origin>/auth/callback` (for local dev, `http://localhost:3000/**`).
+- Dashboard settings it relies on are listed in [Sign-in setup](#sign-in-setup).
 - Tests blank both env vars in `vite.config.ts`, so a real `.env` never leaks in.
 - `createSupabaseApi()` for `WaypointApi` is still to come. Firebase would fit the same `AuthClient` interface.
 
@@ -180,14 +206,21 @@ Never run `solidui-cli init`: it would overwrite the theme. Installed so far: al
 
 ## Not built yet
 
-- The map (MapLibre + deck.gl)
-- The chat flow (message composer, order parsing)
+- The driver's map (MapLibre + deck.gl) and schedule
+- The shipper's booking form
 - Matching and pricing
 - Snow mode
-- Approve and confirm
 - Live updates between views
-- A real backend
+- Real data in Supabase (trips, stops, bookings): the data layer is still the mock
+- Deleting an account (needs a Supabase Edge Function with the service-role key)
 
 ## Deployment
 
 `bun run build` prerenders the app shell into a static site in `dist/client`. There is no server and no `start` script. Deploy `dist/client` to any static host.
+
+- **SPA fallback is required.** The build emits one `index.html`. The host must serve it for every path, or deep links such as `/auth/callback` (where Google returns) and `/driver` give a 404. `vite preview` (`bun run serve`) already does this.
+  - Netlify: `public/_redirects` containing `/* /index.html 200`.
+  - Vercel: a `vercel.json` with a rewrite of `/(.*)` to `/index.html`.
+  - Cloudflare Pages: automatic when there is no `404.html`.
+- Add the deployed URL (`https://<deployed-domain>/**`) to Supabase's redirect URLs.
+- Set the `VITE_SUPABASE_*` env vars on the host at build time: Vite inlines them.

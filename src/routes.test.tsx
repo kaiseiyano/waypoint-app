@@ -467,6 +467,86 @@ describe("/account", () => {
 	});
 });
 
+describe("full journey", () => {
+	it("signs in, picks a role, edits the account, signs out, with no diagnostics", async () => {
+		const { artifact } = await captureArtifact(
+			async () => {
+				renderAt("/driver", {
+					session: null,
+					googleSession: newGoogleUserSession,
+				});
+				fireEvent.click(
+					await screen.findByRole("button", { name: "Continue with Google" }),
+				);
+				expect(await screen.findByText("Welcome, New user")).toBeTruthy();
+				fireEvent.click(screen.getByRole("radio", { name: /Driver/ }));
+				flush();
+				const next = screen.getByRole("button", {
+					name: "Continue",
+				}) as HTMLButtonElement;
+				await waitFor(() => expect(next.disabled).toBe(false));
+				fireEvent.click(next);
+				// The mock links D-01 on chooseRole, so the fixture trip shows.
+				expect(await screen.findByText("T-112")).toBeTruthy();
+
+				let trigger = screen.getByRole("button", { name: /^Account menu/ });
+				fireEvent.keyDown(trigger, { key: "ArrowDown" });
+				fireEvent.click(
+					await screen.findByRole("menuitem", {
+						name: "Account",
+						hidden: true,
+					}),
+				);
+				const name = (await screen.findByLabelText(
+					"Display name",
+				)) as HTMLInputElement;
+				fireEvent.input(name, { target: { value: "Journey Driver" } });
+				flush();
+				const save = screen.getByRole("button", {
+					name: "Save changes",
+				}) as HTMLButtonElement;
+				await waitFor(() => expect(save.disabled).toBe(false));
+				fireEvent.click(save);
+				trigger = await screen.findByRole("button", {
+					name: "Account menu, Journey Driver",
+				});
+
+				fireEvent.keyDown(trigger, { key: "ArrowDown" });
+				fireEvent.click(
+					await screen.findByRole("menuitem", {
+						name: "Sign out",
+						hidden: true,
+					}),
+				);
+				expect(await screen.findByText("Sign in to Waypoint")).toBeTruthy();
+			},
+			{ scenario: "full journey" },
+		);
+		expectNoDiagnostics(artifact, { allow: ["FALLBACK_FLASH"] });
+	});
+});
+
+describe("auth failure", () => {
+	it("a session() that rejects shows its message, not a blank page", async () => {
+		renderAt("/driver", {
+			patchAuth: (a) => {
+				a.session = async () => {
+					throw new AuthError(
+						"unknown",
+						"We couldn't load your account. Try again.",
+					);
+				};
+			},
+		});
+		expect(
+			await screen.findByText(
+				"error: AuthError: We couldn't load your account. Try again.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText("loading")).toBeNull();
+	});
+});
+
 describe("reactivity diagnostics", () => {
 	const cases: [string, () => Promise<unknown>, (Session | null)?][] = [
 		["/", () => screen.findByRole("log")],
