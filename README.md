@@ -119,15 +119,15 @@ The interface is read-only today. Mutations (approve, confirm booking, snow mode
 
 `AppProviders` puts auth outside the API on purpose. A real API needs the signed-in user's token.
 
-### Sketch for Supabase
+### Supabase auth
 
-This is a plan, not code that exists.
-
-- `session()` calls `supabase.auth.getUser()`, then reads a `profiles` row (roles, `driverId`, `shipperId`) keyed by the auth user id, and returns a `Session`.
-- `onChange` wraps `supabase.auth.onAuthStateChange` and returns its unsubscribe function.
-- `createSupabaseApi()` implements `WaypointApi` and maps rows to the domain types in `src/lib/domain.ts`.
-- Row-level security enforces rules such as "a driver sees only their own trip", so the client does not have to.
-- Firebase fits the same interface: `onAuthStateChanged` for `onChange`, and custom claims or Firestore for roles.
+- `createAuthClient()` in `src/lib/auth/index.ts` is the switch. On the server (prerender) it returns a signed-out mock, so the static shell never shows the demo user. In the browser it returns `createSupabaseAuth(getSupabase())` when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set, and `createMockAuth()` (with a dev-only console note) when they are not. Tests pass a fake client, or `null` for the mock.
+- `session()` uses `supabase.auth.getSession()`, which reads local storage and waits for the client's own init, including the PKCE `?code=` exchange. It does not re-verify the token on the server, which is fine for UI because row level security guards the data. It then reads the user's `profiles` and `user_access` rows and maps them to a `Session` (`toSession`).
+- `onChange` forwards `onAuthStateChange`, filtered: `INITIAL_SESSION` and `TOKEN_REFRESHED` are ignored, `SIGNED_IN` only counts when the user id changed (supabase-js re-emits it for the same user, for example on tab focus), and `SIGNED_OUT` and `USER_UPDATED` always count. Notifications go out on `setTimeout(0)` because calling Supabase inside the callback deadlocks. `chooseRole` and `updateProfile` notify themselves, since no auth event fires for them.
+- Google sign-in redirects to `<origin>/auth/callback?next=<safe path>` (`AUTH_CALLBACK_PATH`), with `prompt=select_account`. The callback page reads `next`, passes it through `safeNextPath` and navigates there.
+- Dashboard settings it relies on: the Google provider is enabled, the Site URL is set, and the redirect URLs allow `<origin>/auth/callback` (for local dev, `http://localhost:3000/**`).
+- Tests blank both env vars in `vite.config.ts`, so a real `.env` never leaks in.
+- `createSupabaseApi()` for `WaypointApi` is still to come. Firebase would fit the same `AuthClient` interface.
 
 ### Testing with fakes
 

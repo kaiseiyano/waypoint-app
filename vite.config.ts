@@ -27,6 +27,8 @@ export default defineConfig({
 		// if you have few tests, try commenting this
 		// out to improve performance:
 		isolate: false,
+		// Keep a developer's real .env out of tests.
+		env: { VITE_SUPABASE_URL: "", VITE_SUPABASE_PUBLISHABLE_KEY: "" },
 	},
 	build: {
 		target: "esnext",
