@@ -58,21 +58,34 @@ function checkPallets(raw: string): string | null {
 	return null;
 }
 
+function checkCargo(cargo: string): string | null {
+	if (!cargo) return "Say what you're sending.";
+	if (cargo.length > BOOKING_CARGO_MAX)
+		return `Use ${BOOKING_CARGO_MAX} characters or fewer.`;
+	return null;
+}
+
+/** Earliest allowed "ready from" and latest allowed time, as epoch ms. */
+function timeWindow(now: Date) {
+	const nowMs = now.getTime();
+	return {
+		earliest: nowMs - BOOKING_READY_GRACE_MINUTES * MINUTE_MS,
+		latest: nowMs + BOOKING_MAX_DAYS_AHEAD * DAY_MS,
+		tooFar: `Choose a time within the next ${BOOKING_MAX_DAYS_AHEAD} days.`,
+	};
+}
+
 export function parseBookingForm(
 	values: BookingFormValues,
 	now: Date,
 ):
 	{ ok: true; input: BookingInput } | { ok: false; errors: BookingFormErrors } {
 	const errors: BookingFormErrors = {};
-	const nowMs = now.getTime();
-	const earliest = nowMs - BOOKING_READY_GRACE_MINUTES * MINUTE_MS;
-	const latest = nowMs + BOOKING_MAX_DAYS_AHEAD * DAY_MS;
-	const tooFar = `Choose a time within the next ${BOOKING_MAX_DAYS_AHEAD} days.`;
+	const { earliest, latest, tooFar } = timeWindow(now);
 
 	const cargo = values.cargo.trim();
-	if (!cargo) errors.cargo = "Say what you're sending.";
-	else if (cargo.length > BOOKING_CARGO_MAX)
-		errors.cargo = `Use ${BOOKING_CARGO_MAX} characters or fewer.`;
+	const cargoError = checkCargo(cargo);
+	if (cargoError) errors.cargo = cargoError;
 
 	const palletsError = checkPallets(values.pallets);
 	if (palletsError) errors.pallets = palletsError;
@@ -115,4 +128,52 @@ export function parseBookingForm(
 			priority: values.priority,
 		},
 	};
+}
+
+// A full ISO date-time with a zone ("Z" or "+09:00"). A zone-less value would be read in the machine's own zone.
+const ISO_DATE_TIME =
+	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function isoMs(value: string): number {
+	return ISO_DATE_TIME.test(value) ? Date.parse(value) : NaN;
+}
+
+/**
+ * The first problem with an already-typed input, in plain language, or null.
+ * Same rules as parseBookingForm; used by the mock API the way a server would.
+ */
+export function checkBookingInput(
+	input: BookingInput,
+	now: Date,
+): string | null {
+	const { earliest, latest, tooFar } = timeWindow(now);
+
+	const cargoError = checkCargo(
+		typeof input.cargo === "string" ? input.cargo.trim() : "",
+	);
+	if (cargoError) return cargoError;
+
+	const p = input.pallets;
+	if (typeof p !== "number" || !Number.isFinite(p) || p <= 0)
+		return "Pallets must be a number above 0.";
+	if (p > BOOKING_MAX_PALLETS)
+		return `A booking can be up to ${BOOKING_MAX_PALLETS} pallets.`;
+	if (Math.abs(p * 10 - Math.round(p * 10)) > 1e-9)
+		return "Use at most one decimal place for pallets, like 2.5.";
+
+	if (!input.pickupId) return "Choose where to pick up.";
+	if (!input.dropoffId) return "Choose where it's going.";
+	if (input.dropoffId === input.pickupId)
+		return "Pick-up and delivery can't be the same place.";
+
+	const readyMs = isoMs(input.readyAt);
+	if (Number.isNaN(readyMs)) return "Ready from is not a valid date and time.";
+	const deliverMs = isoMs(input.deliverBy);
+	if (Number.isNaN(deliverMs))
+		return "Deliver by is not a valid date and time.";
+	if (readyMs < earliest) return "Ready from has passed. Choose a later time.";
+	if (readyMs > latest) return `Ready from: ${tooFar}`;
+	if (deliverMs <= readyMs) return "Deliver by must be after Ready from.";
+	if (deliverMs > latest) return `Deliver by: ${tooFar}`;
+	return null;
 }

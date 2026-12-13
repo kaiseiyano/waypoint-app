@@ -105,7 +105,7 @@ src/
     booking.ts       Booking form values and validation (parseBookingForm)
     view.ts          Display text and badge variants (status labels, route label, load ratio)
     utils.ts         cn() class merger
-    api/             Data seam: WaypointApi interface, mock, fixtures, context
+    api/             Data seam: WaypointApi interface, mock, fixtures, simulated pricing, context
     auth/            Auth seam: AuthClient interface, mock, context, hooks
     supabase/        Lazy browser Supabase client (getSupabase) and generated DB types
     data/            The hooks views use to read data (useTrips, useStops, ...)
@@ -119,7 +119,7 @@ Views never talk to a backend or auth provider directly. Two interfaces sit in b
 
 ### Data
 
-- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`). Each takes accessors and returns an async memo that the view reads under `<Loading>`.
+- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`, `usePlaces`, `useBookings`, `useCreateBooking`). Each read hook takes accessors and returns an async memo that the view reads under `<Loading>`. `useCreateBooking()` returns an `action`.
 - The hooks call `useApi()`, which returns a `WaypointApi` ([`src/lib/api/types.ts`](src/lib/api/types.ts)) provided by `ApiProvider`.
 - Today the implementation is `createMockApi` with `fixtures.ts`. It is in memory, with a fixed delay (150 ms by default) and deep copies.
 
@@ -129,7 +129,7 @@ To add a backend:
 2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
 3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
 
-The interface is read-only today. Mutations (book a load, snow mode, send message) are added to the interface together with their features, as `action(...)`s in Solid 2.0.
+`createBooking` is the first mutation, wrapped by `useCreateBooking` as a Solid 2.0 `action`. It rejects with `ApiError` (`src/lib/api/errors.ts`), whose plain-language `message` is shown as is. Further mutations (snow mode, send message) are added together with their features, the same way.
 
 ### Auth
 

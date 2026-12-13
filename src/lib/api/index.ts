@@ -8,5 +8,6 @@ export function createApi(): WaypointApi {
 }
 
 export type { WaypointApi } from "./types";
-export { NotFoundError } from "./errors";
+export { ApiError, isApiError, NotFoundError } from "./errors";
+export type { ApiErrorCode } from "./errors";
 export { ApiProvider, useApi } from "./context";

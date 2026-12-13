@@ -17,3 +17,13 @@ export const BOOKING_MAX_PALLETS = 16;
 export const BOOKING_READY_GRACE_MINUTES = 15;
 /** Both booking times must be within this many days from now. */
 export const BOOKING_MAX_DAYS_AHEAD = 30;
+
+// Simulated pricing, used only by the mock API. The backend owns real prices.
+/** Simulated flat fee per booking, in yen. */
+export const SIM_PRICE_BASE_YEN = 1000;
+/** Simulated rate per pallet per kilometre, in yen. */
+export const SIM_PRICE_PER_PALLET_KM_YEN = 30;
+/** Simulated price multiplier for cargo that needs a chilled truck. */
+export const SIM_PRICE_CHILLED_MULTIPLIER = 1.2;
+/** Simulated price multiplier for medical priority. */
+export const SIM_PRICE_PRIORITY_MULTIPLIER = 1.1;
