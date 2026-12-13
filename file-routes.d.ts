@@ -41,39 +41,15 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[...404]"), Extract<"route", keyof typeof import("./src/routes/[...404]")>>>;
     },
     {
-      path: "/dispatch";
+      path: "/account";
       page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch"), Extract<"default", keyof typeof import("./src/routes/dispatch")>>>;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/account"), Extract<"default", keyof typeof import("./src/routes/account")>>>;
       $$route?: undefined;
     },
     {
-      path: "/dispatch/billing";
+      path: "/auth/callback";
       page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/billing"), Extract<"default", keyof typeof import("./src/routes/dispatch/billing")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/bookings";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/bookings"), Extract<"default", keyof typeof import("./src/routes/dispatch/bookings")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/feeder-runs";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/feeder-runs"), Extract<"default", keyof typeof import("./src/routes/dispatch/feeder-runs")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/index"), Extract<"default", keyof typeof import("./src/routes/dispatch/index")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/dispatch/trips";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/trips"), Extract<"default", keyof typeof import("./src/routes/dispatch/trips")>>>;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/auth/callback"), Extract<"default", keyof typeof import("./src/routes/auth/callback")>>>;
       $$route?: undefined;
     },
     {
@@ -95,6 +71,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/login";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/login"), Extract<"default", keyof typeof import("./src/routes/login")>>>;
+      $$route?: undefined;
+    },
+    {
       path: "/shipper";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper"), Extract<"default", keyof typeof import("./src/routes/shipper")>>>;
@@ -104,6 +86,12 @@ declare module "virtual:file-routes" {
       path: "/shipper/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/shipper/index"), Extract<"default", keyof typeof import("./src/routes/shipper/index")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/welcome";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/welcome"), Extract<"default", keyof typeof import("./src/routes/welcome")>>>;
       $$route?: undefined;
     }
   ];
@@ -128,6 +116,14 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
+      path: "/login";
+      id: "/login";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/login"), Extract<"default", keyof typeof import("./src/routes/login")>>>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
       path: "/driver";
       id: "/driver";
       page: true;
@@ -143,6 +139,14 @@ declare module "virtual:file-routes" {
           children?: undefined;
         }
       ];
+    },
+    {
+      path: "/account";
+      id: "/account";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/account"), Extract<"default", keyof typeof import("./src/routes/account")>>>;
+      $$route?: undefined;
+      children?: undefined;
     },
     {
       path: "/shipper";
@@ -162,53 +166,20 @@ declare module "virtual:file-routes" {
       ];
     },
     {
-      path: "/dispatch";
-      id: "/dispatch";
+      path: "/welcome";
+      id: "/welcome";
       page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch"), Extract<"default", keyof typeof import("./src/routes/dispatch")>>>;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/welcome"), Extract<"default", keyof typeof import("./src/routes/welcome")>>>;
       $$route?: undefined;
-      children: readonly [
-        {
-          path: "/";
-          id: "/";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/index"), Extract<"default", keyof typeof import("./src/routes/dispatch/index")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/trips";
-          id: "/trips";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/trips"), Extract<"default", keyof typeof import("./src/routes/dispatch/trips")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/billing";
-          id: "/billing";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/billing"), Extract<"default", keyof typeof import("./src/routes/dispatch/billing")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/bookings";
-          id: "/bookings";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/bookings"), Extract<"default", keyof typeof import("./src/routes/dispatch/bookings")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        },
-        {
-          path: "/feeder-runs";
-          id: "/feeder-runs";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/dispatch/feeder-runs"), Extract<"default", keyof typeof import("./src/routes/dispatch/feeder-runs")>>>;
-          $$route?: undefined;
-          children?: undefined;
-        }
-      ];
+      children?: undefined;
+    },
+    {
+      path: "/auth/callback";
+      id: "/auth/callback";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/auth/callback"), Extract<"default", keyof typeof import("./src/routes/auth/callback")>>>;
+      $$route?: undefined;
+      children?: undefined;
     }
   ];
 }

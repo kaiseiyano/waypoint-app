@@ -1,6 +1,6 @@
 // Pure view-model helpers, so components hold no logic.
 import type { BadgeProps } from "@/components/ui/badge";
-import type { Trip, TripStatus, TruckType } from "./domain";
+import type { Role, Trip, TripStatus, TruckType } from "./domain";
 
 /** Load as a 0..1 ratio; 0 when capacity is not positive. */
 export function loadRatio(
@@ -49,4 +49,26 @@ export function tripStatusBadgeVariant(
 		case "approved":
 			return "approved";
 	}
+}
+
+/** Display words for a role: "a shipper", "for drivers". */
+export const roleLabel: Record<Role, { singular: string; plural: string }> = {
+	shipper: { singular: "shipper", plural: "shippers" },
+	driver: { singular: "driver", plural: "drivers" },
+};
+
+/**
+ * Up to two letters for an avatar: the first letters of the first two words
+ * ("Rui Nabeshima" -> "RN", "Rui" -> "R"), or "?" for an empty name.
+ */
+export function initials(name: string): string {
+	const words = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+	if (words.length === 0) return "?";
+	return words.map((w) => Array.from(w)[0]?.toUpperCase() ?? "").join("");
+}
+
+/** A role's name as a title: "Shipper", "Driver". */
+export function roleTitle(role: Role): string {
+	const word = roleLabel[role].singular;
+	return word.charAt(0).toUpperCase() + word.slice(1);
 }

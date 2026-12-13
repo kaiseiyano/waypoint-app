@@ -8,7 +8,8 @@
 		"build": "vite build",
 		"serve": "vite preview",
 		"test": "vitest",
-		"lint": "oxlint src"
+		"lint": "oxlint src",
+		"db:types": "supabase gen types typescript --remote --schema public > src/lib/supabase/database.types.ts && prettier --write src/lib/supabase/database.types.ts"
 	},
 	"license": "MIT",
 	"devDependencies": {
@@ -32,6 +33,7 @@
 		"@solidjs/meta": "^2.0.0",
 		"@solidjs/router": "^2.0.0",
 		"@solidjs/web": "^2.0.0",
+		"@supabase/supabase-js": "^2.120.0",
 		"@ui-sdk/core": "0.1.0-beta.25",
 		"@ui-sdk/solid": "0.1.0-beta.25",
 		"class-variance-authority": "^0.7.1",

@@ -1,64 +1,27 @@
 import { Title } from "@solidjs/meta";
-import { For } from "solid-js";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import { APP_NAME, pageTitle } from "@/lib/constants";
-import { cn } from "@/lib/utils";
-import { paths } from "../router";
+import { useNavigate } from "@solidjs/router";
+import { createEffect, createMemo } from "solid-js";
+import { AuthCard } from "@/components/AuthCard";
+import { Spinner } from "@/components/ui/spinner";
+import { useSession } from "@/lib/auth";
+import { pageTitle } from "@/lib/constants";
+import { homePathFor } from "@/lib/landing";
+import { paths } from "@/router";
 
-const areas = [
-	{
-		title: "Dispatcher",
-		text: "See today's return trips and approve match proposals.",
-		href: paths.dispatch(),
-	},
-	{
-		title: "Shipper",
-		text: "Book a load by chat.",
-		href: paths.shipper(),
-	},
-	{
-		title: "Driver",
-		text: "See your stops and pickup times.",
-		href: paths.driver(),
-	},
-];
-
-// This page becomes the sign-in page once real auth exists.
+// Nothing lives here: signed out goes to sign-in, signed in to their start page.
 export default function Home() {
+	const session = useSession();
+	const navigate = useNavigate();
+	const target = createMemo(() => {
+		const s = session();
+		return s ? homePathFor(s) : paths.login();
+	});
+	createEffect(target, (path) => navigate(path, { replace: true }));
+
 	return (
-		<main class="mx-auto max-w-4xl px-4 py-12">
+		<AuthCard title="Just a moment…">
 			<Title>{pageTitle("Home")}</Title>
-			<header class="flex flex-wrap items-center gap-3">
-				<h1 class="text-2xl font-semibold">{APP_NAME}</h1>
-				<Badge variant="secondary">Simulated data</Badge>
-			</header>
-			<div class="mt-8 grid gap-4 sm:grid-cols-3">
-				<For each={areas}>
-					{(area) => (
-						<Card>
-							<CardHeader>
-								<CardTitle>{area.title}</CardTitle>
-								<CardDescription>{area.text}</CardDescription>
-							</CardHeader>
-							<CardContent class="flex-1" />
-							<CardFooter>
-								<a href={area.href} class={cn(buttonVariants(), "h-11 px-4")}>
-									Open {area.title.toLowerCase()}
-								</a>
-							</CardFooter>
-						</Card>
-					)}
-				</For>
-			</div>
-		</main>
+			<Spinner class="size-5" aria-label="Loading" />
+		</AuthCard>
 	);
 }

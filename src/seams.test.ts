@@ -17,6 +17,10 @@ const sources = import.meta.glob<string>(
 const forbidden =
 	/from\s+["'](?:@\/lib\/(?:api\/(?:mock|fixtures)|auth\/mock)|(?:\.{1,2}\/)+(?:(?:lib\/)?(?:api\/(?:mock|fixtures)|auth\/mock)|mock|fixtures))["']/;
 
+// Views must not reach the Supabase SDK or client directly (alias or relative).
+const supabaseImport =
+	/from\s+["'](?:@supabase\/|(?:@\/lib\/|(?:\.{1,2}\/)+(?:lib\/)?)supabase(?:\/|["']))/;
+
 describe("seams", () => {
 	const files = Object.entries(sources);
 
@@ -29,6 +33,28 @@ describe("seams", () => {
 			.filter(([, text]) => forbidden.test(text))
 			.map(([path]) => path);
 		expect(offenders).toEqual([]);
+	});
+
+	it("no view imports the Supabase SDK or client", () => {
+		const offenders = files
+			.filter(([, text]) => supabaseImport.test(text))
+			.map(([path]) => path);
+		expect(offenders).toEqual([]);
+	});
+
+	it("the supabase pattern catches the forbidden specifiers", () => {
+		for (const spec of [
+			"@supabase/supabase-js",
+			"@/lib/supabase",
+			"@/lib/supabase/database.types",
+			"../lib/supabase",
+			"../../lib/supabase/index",
+		]) {
+			expect(supabaseImport.test(`import x from "${spec}";`)).toBe(true);
+		}
+		for (const spec of ["@/lib/auth", "@/lib/api", "./supabase-like-name"]) {
+			expect(supabaseImport.test(`import x from "${spec}";`)).toBe(false);
+		}
 	});
 
 	it("the pattern catches the forbidden specifiers", () => {

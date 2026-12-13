@@ -22,16 +22,27 @@ export type IsoDateTime = string;
 /** [lng, lat] */
 export type LngLat = [number, number];
 
-export type Role = "dispatcher" | "shipper" | "driver";
+export type Role = "driver" | "shipper";
 
 export interface Session {
 	userId: UserId;
 	displayName: string;
+	/** From the Google account. */
+	email?: string;
+	/** From the Google account. */
+	avatarUrl?: string;
 	/** Carrier or farm name. */
 	org: string;
-	roles: Role[];
+	/** The account's one role; null for a signed-in user who has not chosen yet. */
+	role: Role | null;
 	driverId?: DriverId;
 	shipperId?: ShipperId;
+}
+
+/** The fields a user may edit on their own profile. */
+export interface ProfilePatch {
+	displayName?: string;
+	org?: string;
 }
 
 export interface Place {
