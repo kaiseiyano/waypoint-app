@@ -235,6 +235,24 @@ describe("driver page", () => {
 		}
 	});
 
+	it("starts the trip without remounting the map or the stops", async () => {
+		driverTrip();
+		await screen.findByRole("region", { name: "Route" });
+		await waitFor(() => expect(fake.instances).toHaveLength(1));
+		const stops = screen.getByRole("region", { name: "Today's stops" });
+		fireEvent.click(screen.getByRole("button", { name: "Start trip" }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("region", { name: "Trip actions" }),
+			).toHaveTextContent(/En route since \d\d:\d\d/),
+		);
+		expect(screen.queryByRole("button", { name: "Start trip" })).toBeNull();
+		expect(screen.getAllByText("En route").length).toBeGreaterThan(0);
+		expect(screen.getByRole("region", { name: "Today's stops" })).toBe(stops);
+		expect(within(stops).getAllByRole("listitem")).toHaveLength(5);
+		expect(fake.instances).toHaveLength(1);
+	});
+
 	it("shows the error state and no map when the stops fail to load", async () => {
 		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
 		renderAt("/driver", {
