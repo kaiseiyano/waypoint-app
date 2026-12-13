@@ -8,3 +8,22 @@ export const pageTitle = (name: string) => `${name} - ${APP_NAME}`;
 export const PROFILE_NAME_MAX = 80;
 /** Longest organisation name the account form accepts. */
 export const PROFILE_ORG_MAX = 120;
+
+/** Longest cargo description a booking accepts, in characters. */
+export const BOOKING_CARGO_MAX = 120;
+/** Most pallets one booking may hold (one truck's capacity). */
+export const BOOKING_MAX_PALLETS = 16;
+/** "Ready from" may be this many minutes in the past, so a slowly filled form is not rejected. */
+export const BOOKING_READY_GRACE_MINUTES = 15;
+/** Both booking times must be within this many days from now. */
+export const BOOKING_MAX_DAYS_AHEAD = 30;
+
+// Simulated pricing, used only by the mock API. The backend owns real prices.
+/** Simulated flat fee per booking, in yen. */
+export const SIM_PRICE_BASE_YEN = 1000;
+/** Simulated rate per pallet per kilometre, in yen. */
+export const SIM_PRICE_PER_PALLET_KM_YEN = 30;
+/** Simulated price multiplier for cargo that needs a chilled truck. */
+export const SIM_PRICE_CHILLED_MULTIPLIER = 1.2;
+/** Simulated price multiplier for medical priority. */
+export const SIM_PRICE_PRIORITY_MULTIPLIER = 1.1;

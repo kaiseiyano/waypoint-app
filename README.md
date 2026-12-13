@@ -3,9 +3,9 @@
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
 - **Driver:** gets a map and a schedule (coming). Today: the current trip and stop list.
-- **Shipper:** books loads with a form (coming). Today: a placeholder page showing a log of mock messages.
+- **Shipper:** books loads with a form and sees their bookings. Today: the bookings list and the booking form.
 
-This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings, messages) is still simulated and comes from an in-memory mock.
+This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings) is still simulated and comes from an in-memory mock.
 
 Stack: Solid 2.0, Vite 8, TypeScript (strict), Tailwind CSS v4, Solid UI (Lyra style), Vitest, oxlint and Prettier. Bun is the package manager. Solid 2.0 differs a lot from Solid 1.x and React: read [`AGENTS.md`](AGENTS.md) before you write components.
 
@@ -45,18 +45,19 @@ bun run build
 
 Routes are files under `src/routes/` (file-system routing). Link with the typed `paths` helper from `src/router.ts`, never with hand-written URLs.
 
-| URL              | `paths` call               | Shows today                                                                   |
-| ---------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.      |
-| `/shipper`       | `paths.shipper()`          | The shipper's page: a log of mock messages. Placeholder for the booking form. |
-| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.   |
-| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).         |
-| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.  |
-| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                   |
-| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.   |
-| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                              |
+| URL              | `paths` call               | Shows today                                                                    |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------ |
+| `/`              | `paths()`                  | Redirect: signed out to `/login`, no role to `/welcome`, else your area.       |
+| `/shipper`       | `paths.shipper()`          | "Your bookings": the shipper's bookings with status, and a "Book a load" link. |
+| `/shipper/new`   | `paths.shipper.new()`      | "Book a load": the booking form. On success: a toast, then back to the list.   |
+| `/driver`        | `paths.driver()`           | The driver's current trip and stop list. Placeholders for updates, actions.    |
+| `/login`         | `paths.login()`            | Google sign-in. Signed-in users are sent on (`?next=` or their home).          |
+| `/auth/callback` | `paths.auth.callback()`    | Google's return point. Spinner, then on to `?next=`; shows the error if any.   |
+| `/welcome`       | `paths.welcome()`          | One-time shipper/driver choice for a user with no role yet.                    |
+| `/account`       | `paths.account()`          | Edit display name and organisation; read-only email, role and account link.    |
+| anything else    | (catch-all `[...404].tsx`) | "Page Not Found"                                                               |
 
-Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list, which no area uses today.
+Each area (`/shipper`, `/driver`) has a layout file that renders `AreaLayout`, which wraps the page in `RequireRole`. Without the right role in the session (a shipper opening `/driver`, or the reverse), the user sees "This page is for drivers." (or shippers) with a link to their own page. `AreaLayout` can show an optional `nav` list. The shipper area uses it ("Your bookings", "Book a load"); the driver area has none.
 
 ## Sign-in setup
 
@@ -86,6 +87,7 @@ bun run db:types
 ## Project layout
 
 ```text
+docs/                Backend flow notes (waypoint-backend-flow.md)
 supabase/            Supabase config and SQL migrations
 src/
   App.tsx            App shell: providers, router, top-level <Errored>/<Loading>, toaster
@@ -95,16 +97,17 @@ src/
   solid-ui.css       Generated Solid UI theme. Never edit.
   routes/            One file per route (see above)
   components/        Waypoint components (AppProviders, AreaLayout, RequireRole, UserMenu,
-                     AuthCard, GoogleSignInButton, FormError, StopList, ChatLog, PageHeader,
+                     AuthCard, GoogleSignInButton, FormError, BookingForm, BookingList, StopList, PageHeader,
                      states, Placeholder; TripsTable and NotDesignedYet are unused)
   components/ui/     Generated Solid UI components. We own this code, small edits are fine.
   lib/
     domain.ts        Domain types: Trip, Stop, Booking, Session, Role, ...
     constants.ts     App name, page titles; shared prices, caps and rates go here
-    format.ts        formatYen, formatTimeJst, formatPercent
+    format.ts        formatYen, formatTimeJst, formatDateTimeJst, formatPercent, jstLocalToIso, isoToJstLocal
+    booking.ts       Booking form values and validation (parseBookingForm)
     view.ts          Display text and badge variants (status labels, route label, load ratio)
     utils.ts         cn() class merger
-    api/             Data seam: WaypointApi interface, mock, fixtures, context
+    api/             Data seam: WaypointApi interface, mock, fixtures, simulated pricing, context
     auth/            Auth seam: AuthClient interface, mock, context, hooks
     supabase/        Lazy browser Supabase client (getSupabase) and generated DB types
     data/            The hooks views use to read data (useTrips, useStops, ...)
@@ -118,17 +121,19 @@ Views never talk to a backend or auth provider directly. Two interfaces sit in b
 
 ### Data
 
-- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`, `useMessages`). Each takes accessors and returns an async memo that the view reads under `<Loading>`.
+- Views read data only through the hooks in `src/lib/data` (`useTrips`, `useTrip`, `useCurrentTrip`, `useStops`, `usePlaces`, `useBookings`, `useCreateBooking`). Each read hook takes accessors and returns an async memo that the view reads under `<Loading>`. `useCreateBooking()` returns an `action`.
 - The hooks call `useApi()`, which returns a `WaypointApi` ([`src/lib/api/types.ts`](src/lib/api/types.ts)) provided by `ApiProvider`.
 - Today the implementation is `createMockApi` with `fixtures.ts`. It is in memory, with a fixed delay (150 ms by default) and deep copies.
 
 To add a backend:
 
-1. Write a new implementation of `WaypointApi`, for example `src/lib/api/supabase.ts`.
+1. Write a new implementation of `WaypointApi`, for example a REST client in `src/lib/api/rest.ts`. How the backend is meant to work, and which endpoint each call maps to, is in [`docs/waypoint-backend-flow.md`](docs/waypoint-backend-flow.md).
 2. Change the one line in `createApi()` in `src/lib/api/index.ts`.
 3. Reject with `NotFoundError` (`src/lib/api/errors.ts`) for unknown ids.
 
-The interface is read-only today. Mutations (book a load, snow mode, send message) are added to the interface together with their features, as `action(...)`s in Solid 2.0.
+What bookings need from the database (fields, server-set values, errors and RLS rules) is in [`supabase/BOOKING_CONTRACT.md`](supabase/BOOKING_CONTRACT.md), for the backend schema.
+
+`createBooking` is the first mutation, wrapped by `useCreateBooking` as a Solid 2.0 `action`. It rejects with `ApiError` (`src/lib/api/errors.ts`), whose plain-language `message` is shown as is. Further mutations (snow mode, send message) are added together with their features, the same way.
 
 ### Auth
 
@@ -196,12 +201,12 @@ Without Supabase the mock starts signed out, so the demo goes login, welcome, pi
 bunx --bun solidui-cli@latest add card
 ```
 
-Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, avatar, badge, button, card, dropdown-menu, field, input, label, radio-group, separator, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
+Never run `solidui-cli init`: it would overwrite the theme. Installed so far: alert, avatar, badge, button, card, checkbox, dropdown-menu, field, input, label, native-select, radio-group, separator, sonner (toast), spinner, table. Primitives come from `@ui-sdk/solid`. Put Waypoint-specific UI in `src/components/`, composed from the `ui/` primitives.
 
 ### Theme
 
 - We keep the Solid UI Lyra theme as generated.
-- Waypoint additions live in `src/App.css`: the tokens `status-approved`, `status-proposed`, `added` and `focus-ring` (with `-foreground` pairs and dark-mode values), the Japanese font fallbacks, and a visible focus outline.
+- Waypoint additions live in `src/App.css`: the tokens `status-approved`, `status-proposed`, `added`, `focus-ring` and `field-border` (with `-foreground` pairs and dark-mode values), the Japanese font fallbacks, a visible focus outline, and the `data-field-border` / `data-field-text` attributes that give form controls a 3:1 border, 16px text and a 48px height.
 - `src/solid-ui.css` is generated. Never edit it, or your change is lost on regeneration.
 
 ## Not built yet

@@ -1,6 +1,13 @@
 // Pure view-model helpers, so components hold no logic.
 import type { BadgeProps } from "@/components/ui/badge";
-import type { Role, Trip, TripStatus, TruckType } from "./domain";
+import type {
+	Booking,
+	BookingStatus,
+	Role,
+	Trip,
+	TripStatus,
+	TruckType,
+} from "./domain";
 
 /** Load as a 0..1 ratio; 0 when capacity is not positive. */
 export function loadRatio(
@@ -12,6 +19,18 @@ export function loadRatio(
 
 export function routeLabel(trip: Pick<Trip, "origin" | "destination">): string {
 	return `${trip.origin.name} → ${trip.destination.name}`;
+}
+
+/** "Hakusan Farm → Kanazawa Market". */
+export function bookingRouteLabel(
+	booking: Pick<Booking, "pickup" | "dropoff">,
+): string {
+	return `${booking.pickup.name} → ${booking.dropoff.name}`;
+}
+
+/** "1 pallet", "1.5 pallets". */
+export function palletsLabel(pallets: number): string {
+	return `${pallets} ${pallets === 1 ? "pallet" : "pallets"}`;
 }
 
 export function tripStatusLabel(status: TripStatus): string {
@@ -47,6 +66,30 @@ export function tripStatusBadgeVariant(
 		case "proposed":
 			return "proposed";
 		case "approved":
+			return "approved";
+	}
+}
+
+export function bookingStatusLabel(status: BookingStatus): string {
+	switch (status) {
+		case "open":
+			return "Finding a truck";
+		case "matched":
+			return "Truck proposed";
+		case "confirmed":
+			return "Confirmed";
+	}
+}
+
+export function bookingStatusBadgeVariant(
+	status: BookingStatus,
+): NonNullable<BadgeProps["variant"]> {
+	switch (status) {
+		case "open":
+			return "outline";
+		case "matched":
+			return "proposed";
+		case "confirmed":
 			return "approved";
 	}
 }

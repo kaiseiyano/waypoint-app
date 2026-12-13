@@ -14,8 +14,6 @@ export type StopId = string;
 export type DriverId = string;
 export type ShipperId = string;
 export type UserId = string;
-export type ThreadId = string;
-export type MessageId = string;
 
 /** ISO 8601 in UTC, e.g. "2026-12-12T15:30:00Z". */
 export type IsoDateTime = string;
@@ -69,7 +67,7 @@ export interface Trip {
 	driverId: DriverId;
 }
 
-export type BookingStatus = "draft" | "open" | "matched" | "confirmed";
+export type BookingStatus = "open" | "matched" | "confirmed";
 
 export interface Booking {
 	id: BookingId;
@@ -89,6 +87,26 @@ export interface Booking {
 	priority: boolean;
 	priceYen: number;
 	status: BookingStatus;
+}
+
+/**
+ * What the app sends to create a booking. This is the app's own contract,
+ * independent of the database shape; the backend maps it. id, shipperId,
+ * shipperName, priceYen and status are set by the server, never by the form,
+ * and the shipper comes from the session. New bookings start as "open".
+ */
+export interface BookingInput {
+	/** Trimmed free text, e.g. "Peaches, 40 boxes". */
+	cargo: string;
+	/** Greater than 0, at most one decimal place. */
+	pallets: number;
+	pickupId: PlaceId;
+	dropoffId: PlaceId;
+	/** UTC ISO. */
+	readyAt: IsoDateTime;
+	deliverBy: IsoDateTime;
+	chilled: boolean;
+	priority: boolean;
 }
 
 export interface ProposedMatch {
@@ -136,13 +154,4 @@ export interface Stop {
 	/** True if this stop exists only because of an approved match. */
 	addedByMatching: boolean;
 	addedMinutes?: number;
-}
-
-// Later this will become a discriminated union to carry the booking read-back card.
-export interface ChatMessage {
-	id: MessageId;
-	threadId: ThreadId;
-	sentAt: IsoDateTime;
-	from: "shipper" | "assistant" | "system";
-	text: string;
 }
