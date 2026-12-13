@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import {
 	action,
 	createMemo,
@@ -11,11 +10,11 @@ import {
 } from "solid-js";
 import { ErrorSummary, type ErrorSummaryItem } from "@/components/ErrorSummary";
 import { FormError } from "@/components/FormError";
+import { describedBy, FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Field,
-	FieldDescription,
 	FieldLabel,
 	FieldLegend,
 	FieldSet,
@@ -23,15 +22,20 @@ import {
 import { Input } from "@/components/ui/input";
 import {
 	NativeSelect,
+	NativeSelectOptGroup,
 	NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { isApiError } from "@/lib/api";
 import {
-	type BookingFormValues,
-	emptyBookingForm,
 	BOOKING_FIELD_ORDER,
+	emptyBookingForm,
+	fieldFromPointer,
 	parseBookingForm,
+	placeChoice,
+	warehouseChoice,
+	type BookingErrorField,
+	type BookingFormValues,
 } from "@/lib/booking";
 import {
 	BOOKING_MAX_DAYS_AHEAD,
@@ -39,8 +43,11 @@ import {
 	BOOKING_READY_GRACE_MINUTES,
 } from "@/lib/constants";
 import { useCreateBooking } from "@/lib/data";
-import type { Booking, BookingInput, Place, ShipperId } from "@/lib/domain";
+import type { BookingInput, BookingSummary, Warehouse } from "@/lib/domain";
 import { isoToJstLocal } from "@/lib/format";
+import { KNOWN_PLACES } from "@/lib/places";
+import { apiErrorMessage } from "@/lib/view";
+import { paths } from "@/router";
 
 const SAVE_FAILED = "Your booking wasn't saved. Please try again.";
 const MINUTE_MS = 60_000;
@@ -48,107 +55,64 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 
 type FieldName = keyof BookingFormValues;
 const fieldId = (name: FieldName) => `booking-${name}`;
-const descriptionId = (name: FieldName) => `${fieldId(name)}-description`;
-const errorId = (name: FieldName) => `${fieldId(name)}-error`;
 
-/** Label, control, description and error. Ids are stable: see `fieldId`. */
-function FormField(props: {
-	name: FieldName;
-	label: string;
-	description?: string;
+/** One select for a booking end: the shipper's warehouses first, then the known places. */
+function LocationSelect(props: {
+	name: "pickup" | "dropoff";
+	value: string;
+	warehouses: Warehouse[];
 	error: string | undefined;
-	children: JSX.Element;
-}) {
-	return (
-		<Field data-invalid={props.error ? "true" : undefined}>
-			<FieldLabel for={fieldId(props.name)} class="text-base font-medium">
-				{props.label}
-			</FieldLabel>
-			{props.children}
-			<Show when={props.description}>
-				<FieldDescription id={descriptionId(props.name)} class="text-sm">
-					{props.description}
-				</FieldDescription>
-			</Show>
-			<Show when={props.error}>
-				{/* Not a live region: the summary announces on submit and the field's
-				    description is read on focus. Icon and text, so it is not colour alone. */}
-				<p
-					id={errorId(props.name)}
-					class="flex items-start gap-1.5 text-sm font-medium text-destructive"
-				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-						class="mt-0.5 size-4 shrink-0"
-					>
-						<circle cx="12" cy="12" r="10" />
-						<line x1="12" x2="12" y1="8" y2="12" />
-						<line x1="12" x2="12.01" y1="16" y2="16" />
-					</svg>
-					<span>{props.error}</span>
-				</p>
-			</Show>
-		</Field>
-	);
-}
-
-function CheckField(props: {
-	name: "chilled" | "priority";
-	label: string;
-	description?: string;
-	checked: boolean;
 	disabled: boolean;
-	onChange: (checked: boolean) => void;
+	onChange: (value: string) => void;
 }) {
 	return (
-		<Field orientation="horizontal" class="items-start gap-3">
-			<Checkbox
-				id={fieldId(props.name)}
-				data-field-border=""
-				class="mt-2.5 size-6"
-				checked={props.checked}
-				onCheckedChange={(next) => props.onChange(next === true)}
-				disabled={props.disabled}
-				aria-describedby={
-					props.description ? descriptionId(props.name) : undefined
-				}
-			/>
-			<div class="flex flex-col gap-0.5">
-				{/* min-h-11 and py: the label is the tap target, at least 44px tall. */}
-				<FieldLabel
-					for={fieldId(props.name)}
-					class="min-h-11 cursor-pointer items-center py-2 text-base font-medium"
-				>
-					{props.label}
-				</FieldLabel>
-				<Show when={props.description}>
-					<FieldDescription
-						id={descriptionId(props.name)}
-						class="-mt-1 text-sm"
-					>
-						{props.description}
-					</FieldDescription>
-				</Show>
-			</div>
-		</Field>
+		<NativeSelect
+			id={fieldId(props.name)}
+			data-field-border=""
+			data-field-text=""
+			value={props.value}
+			disabled={props.disabled}
+			aria-invalid={props.error ? "true" : undefined}
+			aria-describedby={describedBy(fieldId(props.name), false, props.error)}
+			onChange={(e) => props.onChange(e.currentTarget.value)}
+		>
+			<NativeSelectOption value="">Choose a place</NativeSelectOption>
+			<Show when={props.warehouses.length > 0}>
+				<NativeSelectOptGroup label="Your warehouses">
+					<For each={props.warehouses}>
+						{(w) => (
+							<NativeSelectOption value={warehouseChoice(w.warehouseId)}>
+								{w.place.name} ({w.warehouseId})
+							</NativeSelectOption>
+						)}
+					</For>
+				</NativeSelectOptGroup>
+			</Show>
+			<NativeSelectOptGroup label="Other places">
+				<For each={KNOWN_PLACES}>
+					{(p) => (
+						<NativeSelectOption value={placeChoice(p.key)}>
+							{p.name}
+						</NativeSelectOption>
+					)}
+				</For>
+			</NativeSelectOptGroup>
+		</NativeSelect>
 	);
 }
 
 export function BookingForm(props: {
-	shipperId: ShipperId;
-	places: Place[];
-	onBooked: (booking: Booking) => void;
+	warehouses: Warehouse[];
+	onBooked: (booking: BookingSummary) => void;
 }) {
 	const create = useCreateBooking();
 	const [form, setForm] = createStore<BookingFormValues>(emptyBookingForm());
 	const [touched, setTouched] = createStore<
 		Partial<Record<FieldName, boolean>>
+	>({});
+	// A 422's message, on the field its `field` pointer names, until that field changes.
+	const [serverErrors, setServerErrors] = createStore<
+		Partial<Record<BookingErrorField, string>>
 	>({});
 	const [attempted, setAttempted] = createSignal(false);
 	// Optimistic: a plain signal written before the action would stay held until it settles.
@@ -166,32 +130,32 @@ export function BookingForm(props: {
 	);
 
 	const errors = createMemo(() => {
-		const result = parseBookingForm(form, new Date());
+		const result = parseBookingForm(form, new Date(), props.warehouses);
 		return result.ok ? {} : result.errors;
 	});
-	/** A field's error, once the field was touched or a submit was tried. */
+	/** A field's error, once the field was touched or a submit was tried; else the server's. */
 	const shown = (name: FieldName): string | undefined =>
-		attempted() || touched[name] ? errors()[name] : undefined;
+		(attempted() || touched[name] ? errors()[name] : undefined) ??
+		serverErrors[name as BookingErrorField];
 
 	// The summary's problems, in form order, as of the last submit. It changes only on submit
 	// (as GOV.UK's does): it's a live region, so updating it while someone types would make
 	// a screen reader interrupt them. The inline errors still update as fields are fixed.
 	const [summaryItems, setSummaryItems] = createSignal<ErrorSummaryItem[]>([]);
 
-	const text =
-		(name: FieldName) => (e: { currentTarget: { value: string } }) => {
-			const value = e.currentTarget.value;
-			setForm((f) => {
-				(f as Record<FieldName, string | boolean>)[name] = value;
-			});
-		};
+	const write = (name: FieldName, value: string | boolean) => {
+		setForm((f) => {
+			(f as Record<FieldName, string | boolean>)[name] = value;
+		});
+		setServerErrors((s) => {
+			delete s[name as BookingErrorField];
+		});
+	};
+	const text = (name: FieldName) => (e: { currentTarget: { value: string } }) =>
+		write(name, e.currentTarget.value);
 	const touch = (name: FieldName) => () =>
 		setTouched((t) => {
 			t[name] = true;
-		});
-	const setCheck = (name: "chilled" | "priority", value: boolean) =>
-		setForm((f) => {
-			f[name] = value;
 		});
 
 	// "Booking…" is an optimistic flag, so it clears by itself when the action settles.
@@ -199,10 +163,18 @@ export function BookingForm(props: {
 		setPending(true);
 		setError(null);
 		try {
-			const booking = (yield create(props.shipperId, input)) as Booking;
+			const booking = (yield create(input)) as BookingSummary;
 			props.onBooked(booking);
 		} catch (err) {
-			setError(isApiError(err) ? err.message : SAVE_FAILED);
+			const field =
+				isApiError(err) && err.status === 422
+					? fieldFromPointer(err.field)
+					: null;
+			if (field && isApiError(err))
+				setServerErrors((s) => {
+					s[field] = err.message;
+				});
+			setError(apiErrorMessage(err, SAVE_FAILED));
 		}
 	});
 
@@ -210,7 +182,7 @@ export function BookingForm(props: {
 		e.preventDefault();
 		if (pending()) return;
 		setAttempted(true);
-		const result = parseBookingForm(form, new Date());
+		const result = parseBookingForm(form, new Date(), props.warehouses);
 		if (!result.ok) {
 			setSummaryItems(
 				BOOKING_FIELD_ORDER.flatMap((name) => {
@@ -229,16 +201,11 @@ export function BookingForm(props: {
 
 	const inputProps = (name: FieldName, hasDescription: boolean) => ({
 		id: fieldId(name),
-		"aria-describedby":
-			[
-				hasDescription ? descriptionId(name) : null,
-				shown(name) ? errorId(name) : null,
-			]
-				.filter(Boolean)
-				.join(" ") || undefined,
+		"aria-describedby": describedBy(fieldId(name), hasDescription, shown(name)),
 		"aria-invalid": shown(name) ? ("true" as const) : undefined,
 		disabled: pending(),
 		"data-field-border": "",
+		"data-field-text": "",
 	});
 
 	return (
@@ -249,8 +216,8 @@ export function BookingForm(props: {
 			aria-busy={pending() ? "true" : undefined}
 		>
 			<p class="text-base text-muted-foreground">
-				Please answer every question. Tick the boxes under “Special handling”
-				only if they apply.
+				Please answer every question. Tick “Needs a chilled truck” only if it
+				applies.
 			</p>
 
 			<Show when={summaryItems().length > 0}>
@@ -263,28 +230,26 @@ export function BookingForm(props: {
 				</FieldLegend>
 				<div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
 					<FormField
-						name="cargo"
+						id={fieldId("cargo")}
 						label="What are you sending?"
 						description="For example: Peaches, 40 boxes."
 						error={shown("cargo")}
 					>
 						<Input
 							{...inputProps("cargo", true)}
-							data-field-text=""
 							value={form.cargo}
 							onInput={text("cargo")}
 							onBlur={touch("cargo")}
 						/>
 					</FormField>
 					<FormField
-						name="pallets"
+						id={fieldId("pallets")}
 						label="Pallets"
 						description={`Up to ${BOOKING_MAX_PALLETS}. Halves are fine, like 2.5.`}
 						error={shown("pallets")}
 					>
 						<Input
 							{...inputProps("pallets", true)}
-							data-field-text=""
 							// Text, not type="number": a number input reports "" for a half-typed "2.", and
 							// rewriting that would wipe it. inputmode still brings up the number keypad.
 							type="text"
@@ -300,32 +265,70 @@ export function BookingForm(props: {
 
 			<FieldSet>
 				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
+					Size
+				</FieldLegend>
+				<p id="booking-size-description" class="text-sm text-muted-foreground">
+					Outside measurements of the packed load, in centimetres. A standard
+					pallet is 110 × 110 cm.
+				</p>
+				<div class="grid gap-4 sm:grid-cols-3">
+					<For each={DIMENSION_FIELDS}>
+						{(f) => (
+							<FormField
+								id={fieldId(f.name)}
+								label={f.label}
+								error={shown(f.name)}
+							>
+								<Input
+									{...inputProps(f.name, false)}
+									type="text"
+									inputmode="decimal"
+									autocomplete="off"
+									value={form[f.name]}
+									onInput={text(f.name)}
+									onBlur={touch(f.name)}
+								/>
+							</FormField>
+						)}
+					</For>
+				</div>
+			</FieldSet>
+
+			<FieldSet>
+				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
 					Where
 				</FieldLegend>
+				<Show when={props.warehouses.length === 0}>
+					<p class="text-base text-muted-foreground">
+						You have no warehouses yet.{" "}
+						<a
+							href={paths.shipper.warehouses.new()}
+							class="font-medium text-foreground underline underline-offset-4"
+						>
+							Add a warehouse
+						</a>{" "}
+						to pick up from it, or choose a place from the list.
+					</p>
+				</Show>
 				<div class="grid gap-4 sm:grid-cols-2">
 					<For each={PLACE_FIELDS}>
 						{(f) => (
-							<FormField name={f.name} label={f.label} error={shown(f.name)}>
-								<NativeSelect
-									{...inputProps(f.name, false)}
-									data-field-text=""
+							<FormField
+								id={fieldId(f.name)}
+								label={f.label}
+								error={shown(f.name)}
+							>
+								<LocationSelect
+									name={f.name}
 									value={form[f.name]}
-									onChange={(e) => {
-										text(f.name)(e);
+									warehouses={props.warehouses}
+									error={shown(f.name)}
+									disabled={pending()}
+									onChange={(value) => {
+										write(f.name, value);
 										touch(f.name)();
 									}}
-								>
-									<NativeSelectOption value="">
-										Choose a place
-									</NativeSelectOption>
-									<For each={props.places}>
-										{(p) => (
-											<NativeSelectOption value={p.id}>
-												{p.name}
-											</NativeSelectOption>
-										)}
-									</For>
-								</NativeSelect>
+								/>
 							</FormField>
 						)}
 					</For>
@@ -340,14 +343,13 @@ export function BookingForm(props: {
 					<For each={TIME_FIELDS}>
 						{(f) => (
 							<FormField
-								name={f.name}
+								id={fieldId(f.name)}
 								label={f.label}
 								description="Japan time."
 								error={shown(f.name)}
 							>
 								<Input
 									{...inputProps(f.name, true)}
-									data-field-text=""
 									type="datetime-local"
 									min={minTime}
 									max={maxTime}
@@ -367,21 +369,23 @@ export function BookingForm(props: {
 				<FieldLegend class="data-[variant=legend]:text-lg font-semibold">
 					Special handling (only if needed)
 				</FieldLegend>
-				<CheckField
-					name="chilled"
-					label="Needs a chilled truck"
-					checked={form.chilled}
-					disabled={pending()}
-					onChange={(v) => setCheck("chilled", v)}
-				/>
-				<CheckField
-					name="priority"
-					label="Medical priority"
-					description="Medical supplies go first."
-					checked={form.priority}
-					disabled={pending()}
-					onChange={(v) => setCheck("priority", v)}
-				/>
+				<Field orientation="horizontal" class="items-start gap-3">
+					<Checkbox
+						id={fieldId("chilled")}
+						data-field-border=""
+						class="mt-2.5 size-6"
+						checked={form.chilled}
+						onCheckedChange={(next) => write("chilled", next === true)}
+						disabled={pending()}
+					/>
+					{/* min-h-11 and py: the label is the tap target, at least 44px tall. */}
+					<FieldLabel
+						for={fieldId("chilled")}
+						class="min-h-11 cursor-pointer items-center py-2 text-base font-medium"
+					>
+						Needs a chilled truck
+					</FieldLabel>
+				</Field>
 			</FieldSet>
 
 			<FormError message={error()} />
@@ -398,16 +402,23 @@ export function BookingForm(props: {
 					{pending() ? "Booking…" : "Book this load"}
 				</Button>
 				<p class="text-base text-muted-foreground">
-					You'll see the price as soon as it's booked.
+					We plan it straight away. You'll see the pick-up and delivery times
+					once a truck is assigned.
 				</p>
 			</div>
 		</form>
 	);
 }
 
+const DIMENSION_FIELDS = [
+	{ name: "length", label: "Length (cm)" },
+	{ name: "width", label: "Width (cm)" },
+	{ name: "height", label: "Height (cm)" },
+] as const;
+
 const PLACE_FIELDS = [
-	{ name: "pickupId", label: "Pick up from" },
-	{ name: "dropoffId", label: "Deliver to" },
+	{ name: "pickup", label: "Pick up from" },
+	{ name: "dropoff", label: "Deliver to" },
 ] as const;
 
 const TIME_FIELDS = [

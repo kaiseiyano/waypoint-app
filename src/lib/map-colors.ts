@@ -5,18 +5,16 @@ import type { StopMarker } from "./map";
 /** Red, green, blue, alpha; each an integer 0-255. */
 export type Rgba = [number, number, number, number];
 
-/** Route line: dark neutral grey, darker than the planned stops so the two read apart. Equals `--map-route` in src/App.css. */
+/** Route line: dark neutral grey, so it reads apart from the blue waypoint stops. Equals `--map-route` in src/App.css. */
 export const ROUTE_COLOR: Rgba = [63, 63, 70, 255];
 /** Outline under the route line so it stays visible over white roads and grey land. */
 export const ROUTE_CASING_COLOR: Rgba = [255, 255, 255, 255];
-/** Planned stop fill: mid neutral grey that recedes, so added stops are the only coloured markers. Equals `--map-stop-planned` in src/App.css. */
-export const STOP_PLANNED_COLOR: Rgba = [107, 114, 128, 255];
 /**
- * Stop added by matching: dark blue, darker than the planned grey and the only coloured marker.
- * Equals `--added-foreground` (light theme, oklch(0.38 0.14 255)) in src/App.css, and `--map-stop-added`.
+ * Waypoint stop (between the first and the last): dark blue, the only coloured marker.
+ * Equals `--added-foreground` (light theme, oklch(0.38 0.14 255)) in src/App.css, and `--map-stop-waypoint`.
  * The oklch value is just outside sRGB (red -15); this is it clipped to red 0, which is what browsers draw.
  */
-export const STOP_ADDED_COLOR: Rgba = [0, 63, 138, 255];
+export const STOP_WAYPOINT_COLOR: Rgba = [0, 63, 138, 255];
 /** Start and end of the trip: near-black slate. Equals `--map-stop-endpoint` in src/App.css. */
 export const STOP_ENDPOINT_COLOR: Rgba = [31, 41, 55, 255];
 /** Ring around every marker. */
@@ -40,12 +38,7 @@ export const MAP_ROAD_CASING_COLOR: Rgba = [221, 223, 227, 255];
 /** Base-map place-name text: a touch darker than `--muted-foreground` (about #737373) so it keeps 4.5:1 on the land colour. */
 export const MAP_TEXT_COLOR: Rgba = [110, 110, 110, 255];
 
-/** Marker fill. Added by matching wins over the stop kind. */
-export function stopMarkerColor(
-	marker: Pick<StopMarker, "kind" | "addedByMatching">,
-): Rgba {
-	if (marker.addedByMatching) return STOP_ADDED_COLOR;
-	if (marker.kind === "start" || marker.kind === "end")
-		return STOP_ENDPOINT_COLOR;
-	return STOP_PLANNED_COLOR;
+/** Marker fill: blue for a waypoint stop, near-black for the start and end. */
+export function stopMarkerColor(marker: Pick<StopMarker, "waypoint">): Rgba {
+	return marker.waypoint ? STOP_WAYPOINT_COLOR : STOP_ENDPOINT_COLOR;
 }

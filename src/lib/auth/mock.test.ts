@@ -5,6 +5,7 @@ import {
 	createMockAuth,
 	demoDriverSession,
 	demoShipperSession,
+	MOCK_API_TOKENS,
 	MOCK_STORAGE_KEY,
 	newGoogleUserSession,
 } from "./mock";
@@ -53,6 +54,39 @@ describe("mock auth", () => {
 		const b = await auth.session();
 		expect(b).toEqual(demoDriverSession);
 		expect(demoDriverSession.displayName).toBe("Demo driver");
+	});
+});
+
+describe("mock auth: API token", () => {
+	it("gives the backend's demo token for the session's role", async () => {
+		expect(MOCK_API_TOKENS).toEqual({
+			shipper: "shipper-demo",
+			driver: "driver-demo",
+		});
+		const shipper = createMockAuth(demoShipperSession, { latencyMs: 0 });
+		expect(await shipper.accessToken()).toBe("shipper-demo");
+		const driver = createMockAuth(demoDriverSession, { latencyMs: 0 });
+		expect(await driver.accessToken()).toBe("driver-demo");
+	});
+
+	it("gives none when signed out or before a role is chosen", async () => {
+		expect(
+			await createMockAuth(null, { latencyMs: 0 }).accessToken(),
+		).toBeNull();
+		const auth = createMockAuth(newGoogleUserSession, { latencyMs: 0 });
+		expect(await auth.accessToken()).toBeNull();
+		await auth.chooseRole("driver");
+		expect(await auth.accessToken()).toBe("driver-demo");
+		await auth.signOut();
+		expect(await auth.accessToken()).toBeNull();
+	});
+
+	it("takes other tokens, as for the backend's second demo accounts", async () => {
+		const auth = createMockAuth(demoShipperSession, {
+			latencyMs: 0,
+			apiTokens: { shipper: "shipper-2" },
+		});
+		expect(await auth.accessToken()).toBe("shipper-2");
 	});
 });
 

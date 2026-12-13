@@ -17,14 +17,14 @@ import {
 	MAP_REFIT_DURATION_MS,
 	MAP_RESIZE_DEBOUNCE_MS,
 } from "@/lib/constants";
-import type { Stop } from "@/lib/domain";
 import { isBaseMapFetchError, routeSummary, stopsBounds } from "@/lib/map";
+import type { StopView } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
 type Status = "loading" | "ready" | "failed";
 
 /** Plain copy that reads every field the layers use, so the effect re-runs when a stop changes in place. */
-function copyStops(stops: Stop[]): Stop[] {
+function copyStops(stops: StopView[]): StopView[] {
 	return stops.map((s) => ({ ...s, place: { ...s.place } }));
 }
 
@@ -94,11 +94,11 @@ function MapNotice(props: { kind: "loading" | "failed" | "empty" }) {
  * Today's trip on a base map. The browser-only libraries (and map-layers) are imported inside onSettled.
  * The caller sets the size through `class` (height, aspect ratio, max height); this component has none.
  */
-export function TripMap(props: { stops: Stop[]; class?: string }) {
+export function TripMap(props: { stops: StopView[]; class?: string }) {
 	let container!: HTMLDivElement;
 	let map: MapLibreMap | undefined;
 	let overlay: MapboxOverlay | undefined;
-	let buildTripLayers: ((stops: Stop[]) => Layer[]) | undefined;
+	let buildTripLayers: ((stops: StopView[]) => Layer[]) | undefined;
 	let drawn = false;
 	let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 	let resizeObserver: ResizeObserver | undefined;

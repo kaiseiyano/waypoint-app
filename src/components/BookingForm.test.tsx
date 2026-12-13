@@ -8,20 +8,20 @@ import {
 } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, ApiProvider, type WaypointApi } from "@/lib/api";
-import type { Booking, BookingInput, Place } from "@/lib/domain";
+import { ApiError, ApiProvider } from "@/lib/api";
+import { hakusanWarehouse } from "@/lib/api/fixtures";
+import type { BookingInput, BookingSummary, Warehouse } from "@/lib/domain";
+import { fakeApi } from "@/test/fake-api";
 import { BookingForm } from "./BookingForm";
 
 // 2026-12-12 12:00 JST
 const NOW = new Date("2026-12-12T03:00:00Z");
 
-const places: Place[] = [
-	{ id: "P-1", name: "Hakusan Farm", lngLat: [136.6, 36.5] },
-	{ id: "P-2", name: "Kanazawa Market", lngLat: [136.65, 36.56] },
-	{ id: "P-3", name: "Toyama Depot", lngLat: [137.2, 36.7] },
-];
-
-const booked = { id: "B-NEW", priceYen: 4200 } as unknown as Booking;
+const booked: BookingSummary = {
+	id: "B-NEW",
+	cargo: "Peaches",
+	status: "pending",
+};
 
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["Date"] });
@@ -32,27 +32,13 @@ afterEach(() => {
 });
 
 function setup(
-	createBooking: (id: string, input: BookingInput) => Promise<Booking>,
+	createBooking: (input: BookingInput) => Promise<BookingSummary>,
+	warehouses: Warehouse[] = [hakusanWarehouse],
 ) {
-	const api: WaypointApi = {
-		listTrips: async () => [],
-		getTrip: async () => {
-			throw new Error("unused");
-		},
-		getCurrentTrip: async () => null,
-		listStops: async () => [],
-		listPlaces: async () => places,
-		listBookings: async () => [],
-		createBooking,
-		startTrip: async () => {
-			throw new Error("unused");
-		},
-		listTripUpdates: async () => [],
-	};
 	const onBooked = vi.fn();
 	render(() => (
-		<ApiProvider api={api}>
-			<BookingForm shipperId="S-01" places={places} onBooked={onBooked} />
+		<ApiProvider api={fakeApi({ createBooking })}>
+			<BookingForm warehouses={warehouses} onBooked={onBooked} />
 		</ApiProvider>
 	));
 	flush();
@@ -72,8 +58,11 @@ const choose = (text: string, value: string) => {
 function fillValid() {
 	input("What are you sending?", "  Peaches, 40 boxes ");
 	input("Pallets", "2.5");
-	choose("Pick up from", "P-1");
-	choose("Deliver to", "P-2");
+	input("Length (cm)", "110");
+	input("Width (cm)", "110");
+	input("Height (cm)", "95");
+	choose("Pick up from", "wh:WH-hakusan");
+	choose("Deliver to", "place:niigata");
 	input("Ready from", "2026-12-12T14:00");
 	input("Deliver by", "2026-12-12T18:00");
 	fireEvent.click(label("Needs a chilled truck"));
@@ -84,29 +73,53 @@ const submitButton = () =>
 	screen.getByRole("button", { name: /Book this load|Booking/ });
 
 describe("BookingForm", () => {
-	it("has every field by its label, with the places in the given order", () => {
+	it("has every field by its label, and nothing the API doesn't take", () => {
 		setup(async () => booked);
 		for (const text of [
 			"What are you sending?",
 			"Pallets",
+			"Length (cm)",
+			"Width (cm)",
+			"Height (cm)",
 			"Pick up from",
 			"Deliver to",
 			"Ready from",
 			"Deliver by",
 			"Needs a chilled truck",
-			"Medical priority",
 		])
 			expect(label(text)).toBeTruthy();
-		const options = Array.from(
-			(label("Pick up from") as HTMLSelectElement).options,
-		).map((o) => [o.value, o.text]);
-		expect(options).toEqual([
-			["", "Choose a place"],
-			["P-1", "Hakusan Farm"],
-			["P-2", "Kanazawa Market"],
-			["P-3", "Toyama Depot"],
+		expect(screen.queryByLabelText(/priority/i)).toBeNull();
+		expect(screen.queryByText(/price/i)).toBeNull();
+	});
+
+	it("offers the shipper's warehouses first, then the known places", () => {
+		setup(async () => booked);
+		const select = label("Pick up from") as HTMLSelectElement;
+		const groups = Array.from(select.querySelectorAll("optgroup"));
+		expect(groups.map((g) => g.label)).toEqual([
+			"Your warehouses",
+			"Other places",
 		]);
-		expect((label("Deliver to") as HTMLSelectElement).options.length).toBe(4);
+		expect(
+			Array.from(groups[0].querySelectorAll("option")).map((o) => [
+				o.value,
+				o.text,
+			]),
+		).toEqual([["wh:WH-hakusan", "Hakusan base (WH-hakusan)"]]);
+		expect(groups[1].querySelectorAll("option")).toHaveLength(8);
+		expect(select.options[0].text).toBe("Choose a place");
+		expect((label("Deliver to") as HTMLSelectElement).options).toHaveLength(10);
+	});
+
+	it("links to adding a warehouse when the shipper has none", () => {
+		setup(async () => booked, []);
+		expect(
+			screen.getByRole("link", { name: "Add a warehouse" }),
+		).toHaveAttribute("href", "/shipper/warehouses/new");
+		const select = label("Pick up from") as HTMLSelectElement;
+		expect(
+			Array.from(select.querySelectorAll("optgroup")).map((g) => g.label),
+		).toEqual(["Other places"]);
 	});
 
 	it("shows no errors on first render", () => {
@@ -141,8 +154,11 @@ describe("BookingForm", () => {
 		const messages = [
 			["booking-cargo", "Say what you're sending."],
 			["booking-pallets", "Enter how many pallets."],
-			["booking-pickupId", "Choose where to pick up."],
-			["booking-dropoffId", "Choose where it's going."],
+			["booking-length", "Enter the length in cm."],
+			["booking-width", "Enter the width in cm."],
+			["booking-height", "Enter the height in cm."],
+			["booking-pickup", "Choose where to pick up."],
+			["booking-dropoff", "Choose where it's going."],
 			["booking-readyAt", "Choose when it's ready."],
 			["booking-deliverBy", "Choose when it must arrive."],
 		] as const;
@@ -172,15 +188,15 @@ describe("BookingForm", () => {
 		fireEvent.click(submitButton());
 		flush();
 		const links = () => within(screen.getByRole("alert")).getAllByRole("link");
-		expect(links()).toHaveLength(6);
+		expect(links()).toHaveLength(9);
 		// Typing doesn't change the live region (no interruptions); the inline error goes.
 		input("What are you sending?", "Plums");
-		expect(links()).toHaveLength(6);
+		expect(links()).toHaveLength(9);
 		expect(document.getElementById("booking-cargo-error")).toBeNull();
 		// The next submit lists only what's left.
 		fireEvent.click(submitButton());
 		flush();
-		expect(links()).toHaveLength(5);
+		expect(links()).toHaveLength(8);
 		expect(screen.getByRole("alert")).toHaveFocus();
 	});
 
@@ -221,27 +237,25 @@ describe("BookingForm", () => {
 	});
 
 	it("books a valid form with the exact input and calls onBooked", async () => {
-		let resolve!: (b: Booking) => void;
-		const createBooking = vi.fn(
-			() => new Promise<Booking>((r) => (resolve = r)),
-		);
+		let resolve!: (b: BookingSummary) => void;
+		const createBooking = vi.fn<
+			(input: BookingInput) => Promise<BookingSummary>
+		>(() => new Promise((r) => (resolve = r)));
 		const { onBooked } = setup(createBooking);
 		fillValid();
-		fireEvent.click(label("Medical priority"));
-		flush();
 		fireEvent.click(submitButton());
 		flush();
 
 		expect(createBooking).toHaveBeenCalledTimes(1);
-		expect(createBooking).toHaveBeenCalledWith("S-01", {
+		expect(createBooking).toHaveBeenCalledWith({
 			cargo: "Peaches, 40 boxes",
 			pallets: 2.5,
-			pickupId: "P-1",
-			dropoffId: "P-2",
+			dimensionsCm: { length: 110, width: 110, height: 95 },
+			pickup: { warehouseId: "WH-hakusan" },
+			dropoff: { name: "Niigata produce market", lngLat: [139.036, 37.916] },
 			readyAt: "2026-12-12T05:00:00Z",
 			deliverBy: "2026-12-12T09:00:00Z",
 			chilled: true,
-			priority: true,
 		});
 		expect(screen.getByRole("button", { name: /Booking…/ })).toBeDisabled();
 		expect(submitButton()).toHaveAttribute("aria-busy", "true");
@@ -255,20 +269,59 @@ describe("BookingForm", () => {
 
 	it("shows an ApiError's message and keeps the values", async () => {
 		const createBooking = vi.fn(async () => {
-			throw new ApiError("unknown_place", "That place isn't on our list.");
+			throw new ApiError("storage_error", "Could not save the booking.", {
+				status: 500,
+			});
 		});
 		const { onBooked } = setup(createBooking);
 		fillValid();
 		fireEvent.click(submitButton());
-		expect(
-			await screen.findByText("That place isn't on our list."),
-		).toBeTruthy();
+		expect(await screen.findByText("Could not save the booking.")).toBeTruthy();
 		expect(onBooked).not.toHaveBeenCalled();
 		expect(submitButton()).toBeEnabled();
 		expect(label("What are you sending?")).toHaveValue("  Peaches, 40 boxes ");
 		expect(label("Pallets")).toHaveValue("2.5");
-		expect(label("Pick up from")).toHaveValue("P-1");
+		expect(label("Pick up from")).toHaveValue("wh:WH-hakusan");
 		expect(label("Ready from")).toHaveValue("2026-12-12T14:00");
+	});
+
+	it("puts a 422 on the field it names until that field changes", async () => {
+		const createBooking = vi.fn(async () => {
+			throw new ApiError(
+				"invalid_input",
+				"Unknown warehouse for this shipper.",
+				{
+					status: 422,
+					field: "/pickup/warehouseId",
+				},
+			);
+		});
+		setup(createBooking);
+		fillValid();
+		fireEvent.click(submitButton());
+		await waitFor(() =>
+			expect(document.getElementById("booking-pickup-error")).toHaveTextContent(
+				"Unknown warehouse for this shipper.",
+			),
+		);
+		expect(label("Pick up from")).toHaveAttribute("aria-invalid", "true");
+		choose("Pick up from", "place:kanazawa");
+		expect(document.getElementById("booking-pickup-error")).toBeNull();
+		expect(label("Pick up from")).not.toHaveAttribute("aria-invalid");
+	});
+
+	it("says plainly when the account isn't recognised", async () => {
+		setup(async () => {
+			throw new ApiError("unauthorized", "Provide a valid bearer token.", {
+				status: 401,
+			});
+		});
+		fillValid();
+		fireEvent.click(submitButton());
+		expect(
+			await screen.findByText(/doesn't recognise your account/),
+		).toBeTruthy();
+		expect(screen.queryByText(/bearer/)).toBeNull();
 	});
 
 	it("shows a generic message for any other failure and can retry", async () => {
@@ -284,7 +337,7 @@ describe("BookingForm", () => {
 		).toBeTruthy();
 		expect(screen.queryByText(/socket hang up/)).toBeNull();
 		expect(submitButton()).toBeEnabled();
-		expect(label("Deliver to")).toHaveValue("P-2");
+		expect(label("Deliver to")).toHaveValue("place:niigata");
 
 		fireEvent.click(submitButton());
 		await waitFor(() => expect(onBooked).toHaveBeenCalledWith(booked));

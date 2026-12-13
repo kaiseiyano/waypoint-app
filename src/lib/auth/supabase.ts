@@ -184,5 +184,10 @@ export function createSupabaseAuth(
 			if (error) throw unknown("We couldn't sign you out. Try again.", error);
 			// The SIGNED_OUT event notifies.
 		},
+
+		async accessToken() {
+			// supabase-js refreshes an expiring token inside getSession.
+			return (await currentSession())?.access_token ?? null;
+		},
 	};
 }

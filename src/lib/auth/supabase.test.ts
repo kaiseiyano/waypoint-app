@@ -44,7 +44,9 @@ function fake(
 	const client = {
 		auth: {
 			getSession: async () => ({
-				data: { session: user ? { user } : null },
+				data: {
+					session: user ? { user, access_token: `jwt-for-${user.id}` } : null,
+				},
 				error: null,
 			}),
 			onAuthStateChange: (cb: typeof listener) => {
@@ -207,6 +209,20 @@ describe("session()", () => {
 		expect(isAuthError(err)).toBe(true);
 		expect(err.code).toBe("unknown");
 		expect(err.message).toBe("We couldn't load your account. Try again.");
+	});
+});
+
+describe("accessToken()", () => {
+	it("is the Supabase session's access token, for the API's bearer header", async () => {
+		expect(await createSupabaseAuth(fake().client).accessToken()).toBe(
+			"jwt-for-u1",
+		);
+	});
+
+	it("is null without a session", async () => {
+		expect(
+			await createSupabaseAuth(fake({ user: null }).client).accessToken(),
+		).toBeNull();
 	});
 });
 

@@ -1,22 +1,25 @@
 import { Title } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
-import { Errored, Loading, Show } from "solid-js";
+import { Errored, Loading } from "solid-js";
 import { toast } from "solid-sonner";
 import { BookingForm } from "@/components/BookingForm";
 import { PageHeader } from "@/components/PageHeader";
-import { EmptyState, ErrorState, LoadingState } from "@/components/states";
-import { useSession } from "@/lib/auth";
+import { ErrorState, LoadingState } from "@/components/states";
 import { pageTitle } from "@/lib/constants";
-import { usePlaces } from "@/lib/data";
-import type { Booking } from "@/lib/domain";
+import { useWarehouses } from "@/lib/data";
+import type { BookingSummary } from "@/lib/domain";
 import { paths } from "@/router";
 
+function Form(props: { onBooked: (booking: BookingSummary) => void }) {
+	const warehouses = useWarehouses();
+	return <BookingForm warehouses={warehouses()} onBooked={props.onBooked} />;
+}
+
 export default function NewBooking() {
-	const session = useSession();
 	const navigate = useNavigate();
-	const onBooked = (booking: Booking) => {
+	const onBooked = (booking: BookingSummary) => {
 		toast.success(`Booked ${booking.id}.`);
-		navigate(paths.shipper());
+		navigate(paths.shipper.bookings(booking.id));
 	};
 	// Page box as on the driver page; BookingForm caps its own width so the fields stay readable.
 	return (
@@ -30,38 +33,9 @@ export default function NewBooking() {
 				fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
 			>
 				<Loading fallback={<LoadingState />}>
-					<Show
-						when={session()?.shipperId}
-						fallback={
-							<EmptyState title="Your account isn't linked to a shipper." />
-						}
-					>
-						{(shipperId) => (
-							<Form shipperId={shipperId()} onBooked={onBooked} />
-						)}
-					</Show>
+					<Form onBooked={onBooked} />
 				</Loading>
 			</Errored>
 		</div>
-	);
-}
-
-function Form(props: {
-	shipperId: string;
-	onBooked: (booking: Booking) => void;
-}) {
-	const places = usePlaces();
-	return (
-		<Errored
-			fallback={(err, reset) => <ErrorState error={err()} reset={reset} />}
-		>
-			<Loading fallback={<LoadingState />}>
-				<BookingForm
-					shipperId={props.shipperId}
-					places={places()}
-					onBooked={props.onBooked}
-				/>
-			</Loading>
-		</Errored>
 	);
 }

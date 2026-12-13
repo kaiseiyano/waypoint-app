@@ -2,6 +2,7 @@ import { Show } from "solid-js";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { apiErrorMessage } from "@/lib/view";
 
 /** A calm spinner (still under reduced motion) and a label, centred in its region. */
 export function LoadingState(props: { label?: string }) {
@@ -38,8 +39,15 @@ function AlertIcon() {
 	);
 }
 
-/** Destructive-toned alert with the message in normal text; the retry button sits below. */
+/**
+ * Destructive-toned alert with the message in normal text; the retry button sits below.
+ * An API error reads in plain words (see apiErrorMessage); any other Error shows its message.
+ */
 export function ErrorState(props: { error: unknown; reset?: () => void }) {
+	const message = () =>
+		props.error instanceof Error
+			? apiErrorMessage(props.error, props.error.message)
+			: "";
 	return (
 		<div class="mx-auto w-full max-w-xl px-4 py-6">
 			<Alert variant="destructive" class="gap-y-1 px-4 py-3 text-sm">
@@ -47,9 +55,9 @@ export function ErrorState(props: { error: unknown; reset?: () => void }) {
 				<AlertTitle class="text-sm font-semibold">
 					Something went wrong
 				</AlertTitle>
-				<Show when={props.error instanceof Error}>
+				<Show when={message()}>
 					<AlertDescription class="text-sm text-foreground">
-						{(props.error as Error).message}
+						{message()}
 					</AlertDescription>
 				</Show>
 				<Show when={props.reset}>
