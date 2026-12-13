@@ -7,7 +7,11 @@ export class NotFoundError extends Error {
 }
 
 export type ApiErrorCode =
-	"invalid_booking" | "unknown_place" | "unknown_shipper" | "unknown";
+	| "invalid_booking"
+	| "unknown_place"
+	| "unknown_shipper"
+	| "trip_already_started"
+	| "unknown";
 
 /** Thrown by a WaypointApi mutation. `message` is plain language, shown to users as is. */
 export class ApiError extends Error {

@@ -11,6 +11,7 @@ export type TripId = string;
 export type BookingId = string;
 export type PlaceId = string;
 export type StopId = string;
+export type TripUpdateId = string;
 export type DriverId = string;
 export type ShipperId = string;
 export type UserId = string;
@@ -65,6 +66,10 @@ export interface Trip {
 	loadPallets: number;
 	status: TripStatus;
 	driverId: DriverId;
+	/** Set when the driver starts the trip. */
+	startedAt?: IsoDateTime;
+	/** The carrier office's number as shown to the driver, e.g. "076-000-0000". Absent: no call button. */
+	dispatchPhone?: string;
 }
 
 export type BookingStatus = "open" | "matched" | "confirmed";
@@ -154,4 +159,25 @@ export interface Stop {
 	/** True if this stop exists only because of an approved match. */
 	addedByMatching: boolean;
 	addedMinutes?: number;
+}
+
+/** One stop an update added, copied when the update was made so the update reads on its own. */
+export interface AddedStop {
+	stopId: StopId;
+	placeName: string;
+	kind: StopKind;
+	addedMinutes: number;
+}
+
+/** "The schedule changed this trip", produced by the backend's schedule generation. */
+export interface TripUpdate {
+	id: TripUpdateId;
+	tripId: TripId;
+	/** When the schedule changed. */
+	at: IsoDateTime;
+	/** A union seed; more kinds may come later. */
+	kind: "stops_added";
+	/** Total extra driving time across `stops`. */
+	addedMinutes: number;
+	stops: AddedStop[];
 }

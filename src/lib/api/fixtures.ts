@@ -1,7 +1,14 @@
 // All companies, people and numbers here are simulated demo data.
 // Demo day is 2026-12-12. Times are JST in comments, stored as UTC ISO strings (JST = UTC+9).
 // Arrays are deliberately in scrambled order: the mock must sort them.
-import type { Booking, Place, ShipperId, Stop, Trip } from "@/lib/domain";
+import type {
+	Booking,
+	Place,
+	ShipperId,
+	Stop,
+	Trip,
+	TripUpdate,
+} from "@/lib/domain";
 
 export type Fixtures = {
 	trips: Trip[];
@@ -10,6 +17,7 @@ export type Fixtures = {
 	/** Fixture-only: the mock looks up a shipper's name here. */
 	shippers: { id: ShipperId; name: string }[];
 	bookings: Booking[];
+	tripUpdates: TripUpdate[];
 };
 
 const kanazawa: Place = {
@@ -61,6 +69,7 @@ export const defaultFixtures: Fixtures = {
 			loadPallets: 4.3,
 			status: "proposed",
 			driverId: "D-01",
+			dispatchPhone: "076-000-0000", // simulated, not a real number
 		},
 		{
 			id: "T-107",
@@ -198,6 +207,29 @@ export const defaultFixtures: Fixtures = {
 			priority: false,
 			priceYen: 24690,
 			status: "confirmed",
+		},
+	],
+	tripUpdates: [
+		{
+			id: "U-112-1",
+			tripId: "T-112",
+			at: "2026-12-12T05:21:00Z", // 14:21 JST
+			kind: "stops_added",
+			addedMinutes: 28,
+			stops: [
+				{
+					stopId: "ST-112-2",
+					placeName: hakusan.name,
+					kind: "handover",
+					addedMinutes: 16,
+				},
+				{
+					stopId: "ST-112-3",
+					placeName: uozu.name,
+					kind: "pickup",
+					addedMinutes: 12,
+				},
+			],
 		},
 	],
 };
