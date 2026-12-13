@@ -1,27 +1,48 @@
 import { Title } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
-import { createEffect, createMemo } from "solid-js";
+import { createEffect, Loading, Show } from "solid-js";
 import { AuthCard } from "@/components/AuthCard";
+import { Landing } from "@/components/Landing";
+import { SiteLayout } from "@/components/SiteLayout";
 import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/constants";
 import { homePathFor } from "@/lib/landing";
-import { paths } from "@/router";
 
-// Nothing lives here: signed out goes to sign-in, signed in to their start page.
-export default function Home() {
-	const session = useSession();
+function Redirecting(props: { path: string }) {
 	const navigate = useNavigate();
-	const target = createMemo(() => {
-		const s = session();
-		return s ? homePathFor(s) : paths.login();
-	});
-	createEffect(target, (path) => navigate(path, { replace: true }));
+	createEffect(
+		() => props.path,
+		(path) => navigate(path, { replace: true }),
+	);
+	return <Pending />;
+}
 
+function Pending() {
 	return (
 		<AuthCard title="Just a moment…">
 			<Title>{pageTitle("Home")}</Title>
 			<Spinner class="size-5" aria-label="Loading" />
 		</AuthCard>
+	);
+}
+
+// Signed out sees the landing page; signed in goes to their start page.
+export default function Home() {
+	const session = useSession();
+	return (
+		<Loading fallback={<Pending />}>
+			<Show
+				when={session()}
+				fallback={
+					<SiteLayout>
+						<Title>{pageTitle("Home")}</Title>
+						<Landing />
+					</SiteLayout>
+				}
+			>
+				{(s) => <Redirecting path={homePathFor(s())} />}
+			</Show>
+		</Loading>
 	);
 }

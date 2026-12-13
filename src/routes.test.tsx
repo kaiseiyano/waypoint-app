@@ -23,6 +23,7 @@ import {
 } from "@/lib/auth/mock";
 import { PROFILE_NAME_MAX, PROFILE_ORG_MAX } from "@/lib/constants";
 import type { Session } from "@/lib/domain";
+import { planPriceWithPeriodText } from "@/lib/plan";
 import { Router as AppRouter } from "@/router";
 import { fake, resetFakeMaplibre } from "@/test/fake-maplibre";
 
@@ -435,11 +436,20 @@ describe("redirects", () => {
 		).toHaveAttribute("href", "/shipper");
 	});
 
-	it("/ signed out goes to sign-in", async () => {
+	it("/ signed out shows the landing page and stays put", async () => {
 		renderAt("/", { session: null });
+		expect(await screen.findByRole("heading", { level: 1 })).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Get started" })).toHaveAttribute(
+			"href",
+			"/login",
+		);
 		expect(
-			await screen.findByRole("button", { name: "Continue with Google" }),
+			screen.getAllByRole("link", { name: "See pricing" })[0],
+		).toHaveAttribute("href", "/pricing");
+		expect(
+			screen.getByText(new RegExp(planPriceWithPeriodText())),
 		).toBeTruthy();
+		expect(screen.queryByText("Sign in to Waypoint")).toBeNull();
 	});
 
 	it("/ with no role goes to welcome", async () => {
