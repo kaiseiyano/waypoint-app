@@ -87,7 +87,7 @@ function ProfileForm() {
 						class="h-11 text-sm"
 						autocomplete="name"
 						value={name()}
-						onInput={(e) => setName(e.currentTarget.value)}
+						onValueChange={(value) => setName(value)}
 						aria-invalid={nameError() ? "true" : undefined}
 						disabled={pending()}
 					/>
@@ -100,7 +100,7 @@ function ProfileForm() {
 						class="h-11 text-sm"
 						autocomplete="organization"
 						value={org()}
-						onInput={(e) => setOrg(e.currentTarget.value)}
+						onValueChange={(value) => setOrg(value)}
 						aria-invalid={orgError() ? "true" : undefined}
 						disabled={pending()}
 					/>

@@ -151,8 +151,9 @@ export function BookingForm(props: {
 			delete s[name as BookingErrorField];
 		});
 	};
-	const text = (name: FieldName) => (e: { currentTarget: { value: string } }) =>
-		write(name, e.currentTarget.value);
+	// For `onValueChange` on a controlled <Input>: it fires before the Input puts its `value`
+	// back, so the store has the new text by then. Read in `onInput`, the field is already reset.
+	const text = (name: FieldName) => (value: string) => write(name, value);
 	const touch = (name: FieldName) => () =>
 		setTouched((t) => {
 			t[name] = true;
@@ -238,7 +239,7 @@ export function BookingForm(props: {
 						<Input
 							{...inputProps("cargo", true)}
 							value={form.cargo}
-							onInput={text("cargo")}
+							onValueChange={text("cargo")}
 							onBlur={touch("cargo")}
 						/>
 					</FormField>
@@ -256,7 +257,7 @@ export function BookingForm(props: {
 							inputmode="decimal"
 							autocomplete="off"
 							value={form.pallets}
-							onInput={text("pallets")}
+							onValueChange={text("pallets")}
 							onBlur={touch("pallets")}
 						/>
 					</FormField>
@@ -285,7 +286,7 @@ export function BookingForm(props: {
 									inputmode="decimal"
 									autocomplete="off"
 									value={form[f.name]}
-									onInput={text(f.name)}
+									onValueChange={text(f.name)}
 									onBlur={touch(f.name)}
 								/>
 							</FormField>
@@ -355,7 +356,7 @@ export function BookingForm(props: {
 									max={maxTime}
 									// No value binding: a half-filled date reads as "", and rewriting
 									// that (when its error appears) would clear what was typed.
-									onInput={text(f.name)}
+									onInput={(e) => write(f.name, e.currentTarget.value)}
 									onChange={touch(f.name)}
 									onBlur={touch(f.name)}
 								/>
