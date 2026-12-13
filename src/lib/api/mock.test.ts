@@ -152,3 +152,71 @@ describe("mock api bookings", () => {
 		);
 	});
 });
+
+describe("mock api start trip and updates", () => {
+	const now = new Date("2026-12-12T06:02:00.456Z");
+	const mk = (fixtures = defaultFixtures) =>
+		createMockApi(fixtures, { latencyMs: 0, now: () => now });
+
+	it("starts a trip and later reads show it", async () => {
+		const a = mk();
+		const trip = await a.startTrip("T-112");
+		expect(trip.status).toBe("en_route");
+		expect(trip.startedAt).toBe("2026-12-12T06:02:00Z");
+		const current = await a.getCurrentTrip("D-01");
+		expect(current?.status).toBe("en_route");
+		expect(current?.startedAt).toBe("2026-12-12T06:02:00Z");
+		expect((await a.getTrip("T-112")).status).toBe("en_route");
+	});
+
+	it("rejects a second start and unknown trips", async () => {
+		const a = mk();
+		await a.startTrip("T-112");
+		const err = await a.startTrip("T-112").catch((e: unknown) => e);
+		expect(isApiError(err) && err.code).toBe("trip_already_started");
+		await expect(a.startTrip("T-999")).rejects.toBeInstanceOf(NotFoundError);
+	});
+
+	it("returns copies from startTrip", async () => {
+		const a = mk();
+		const trip = await a.startTrip("T-112");
+		trip.status = "unmatched";
+		trip.origin.name = "changed";
+		const again = await a.getTrip("T-112");
+		expect(again.status).toBe("en_route");
+		expect(again.origin.name).toBe("Kanazawa depot");
+	});
+
+	it("lists trip updates", async () => {
+		const a = mk();
+		const updates = await a.listTripUpdates("T-112");
+		expect(updates.map((u) => u.id)).toEqual(["U-112-1"]);
+		expect(updates[0]!.stops.map((s) => s.stopId)).toEqual([
+			"ST-112-2",
+			"ST-112-3",
+		]);
+		expect(await a.listTripUpdates("T-107")).toEqual([]);
+		await expect(a.listTripUpdates("T-999")).rejects.toBeInstanceOf(
+			NotFoundError,
+		);
+	});
+
+	it("orders updates newest first, then by id", async () => {
+		const base = defaultFixtures.tripUpdates[0]!;
+		const u = (id: string, at: string) => ({ ...base, id, at });
+		const a = mk({
+			...defaultFixtures,
+			tripUpdates: [
+				u("U-3", "2026-12-12T05:00:00Z"),
+				u("U-2", "2026-12-12T05:30:00Z"),
+				u("U-1", "2026-12-12T05:30:00Z"),
+				{ ...u("U-0", "2026-12-12T06:00:00Z"), tripId: "T-107" },
+			],
+		});
+		expect((await a.listTripUpdates("T-112")).map((x) => x.id)).toEqual([
+			"U-1",
+			"U-2",
+			"U-3",
+		]);
+	});
+});

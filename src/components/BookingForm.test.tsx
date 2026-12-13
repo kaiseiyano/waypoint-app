@@ -44,6 +44,10 @@ function setup(
 		listPlaces: async () => places,
 		listBookings: async () => [],
 		createBooking,
+		startTrip: async () => {
+			throw new Error("unused");
+		},
+		listTripUpdates: async () => [],
 	};
 	const onBooked = vi.fn();
 	render(() => (

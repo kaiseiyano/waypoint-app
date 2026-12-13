@@ -2,7 +2,7 @@
 
 Waypoint fills the empty return trips of trucks with small rural loads. It has two users:
 
-- **Driver:** sees today's trip on a map, with the stop schedule beside it. Updates from dispatch and trip actions are still placeholders.
+- **Driver:** sees today's trip on a map, with the stop schedule beside it. A Start trip button and a list of trip updates (stops added by matching) sit beside it.
 - **Shipper:** books loads with a form and sees their bookings. Today: the bookings list and the booking form.
 
 This is a hackathon prototype. Sign-in is real: Google through Supabase, or a mock when Supabase is not configured. The data (trips, stops, bookings) is still simulated and comes from an in-memory mock.

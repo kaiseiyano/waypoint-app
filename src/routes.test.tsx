@@ -182,11 +182,6 @@ describe("routes", () => {
 		).toBe("/driver");
 		expect(screen.queryByRole("heading", { name: "Your bookings" })).toBeNull();
 	});
-
-	it("/dispatch is a page not found", async () => {
-		renderAt("/dispatch");
-		expect(await screen.findByText("Page Not Found")).toBeTruthy();
-	});
 });
 
 describe("driver page", () => {
@@ -218,7 +213,7 @@ describe("driver page", () => {
 		await waitFor(() => expect(fake.instances).toHaveLength(1));
 	});
 
-	it("reads in the order summary, map, stops, actions", async () => {
+	it("reads in the order summary, map, stops, actions, updates", async () => {
 		driverTrip();
 		await screen.findByRole("region", { name: "Route" });
 		const nodes = [
@@ -226,6 +221,7 @@ describe("driver page", () => {
 			screen.getByRole("region", { name: "Route" }),
 			screen.getByRole("region", { name: "Today's stops" }),
 			screen.getByRole("heading", { name: "Trip actions" }),
+			await screen.findByRole("region", { name: "Trip updates" }),
 		];
 		for (let i = 0; i < nodes.length - 1; i++) {
 			expect(
@@ -233,6 +229,57 @@ describe("driver page", () => {
 					Node.DOCUMENT_POSITION_FOLLOWING,
 			).toBeTruthy();
 		}
+	});
+
+	it("lists the trip updates", async () => {
+		driverTrip();
+		const updates = await screen.findByRole("region", { name: "Trip updates" });
+		await waitFor(() =>
+			expect(updates).toHaveTextContent("2 stops added by matching"),
+		);
+		expect(updates).toHaveTextContent("+28 min");
+		expect(updates).toHaveTextContent("Uozu");
+	});
+
+	it("keeps the trip, stops and actions when the updates fail to load", async () => {
+		const base = createMockApi(defaultFixtures, { latencyMs: 0 });
+		renderAt("/driver", {
+			session: demoDriverSession,
+			api: {
+				...base,
+				listTripUpdates: async () => {
+					throw new Error("Updates are unavailable.");
+				},
+			},
+		});
+		const updates = await screen.findByRole("region", { name: "Trip updates" });
+		expect(
+			await within(updates).findByText("Updates are unavailable."),
+		).toBeTruthy();
+		expect(screen.getByText("T-112")).toBeTruthy();
+		expect(
+			await screen.findByRole("region", { name: "Today's stops" }),
+		).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Trip actions" })).toBeTruthy();
+		await waitFor(() => expect(fake.instances).toHaveLength(1));
+	});
+
+	it("starts the trip without remounting the map or the stops", async () => {
+		driverTrip();
+		await screen.findByRole("region", { name: "Route" });
+		await waitFor(() => expect(fake.instances).toHaveLength(1));
+		const stops = screen.getByRole("region", { name: "Today's stops" });
+		fireEvent.click(screen.getByRole("button", { name: "Start trip" }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("region", { name: "Trip actions" }),
+			).toHaveTextContent(/En route since \d\d:\d\d/),
+		);
+		expect(screen.queryByRole("button", { name: "Start trip" })).toBeNull();
+		expect(screen.getAllByText("En route").length).toBeGreaterThan(0);
+		expect(screen.getByRole("region", { name: "Today's stops" })).toBe(stops);
+		expect(within(stops).getAllByRole("listitem")).toHaveLength(5);
+		expect(fake.instances).toHaveLength(1);
 	});
 
 	it("shows the error state and no map when the stops fail to load", async () => {

@@ -1,5 +1,5 @@
 import { checkBookingInput } from "@/lib/booking";
-import type { Booking, Stop, Trip } from "@/lib/domain";
+import type { Booking, Stop, Trip, TripUpdate } from "@/lib/domain";
 import { ApiError, NotFoundError } from "./errors";
 import type { Fixtures } from "./fixtures";
 import { distanceKm, estimatePriceYen } from "./pricing";
@@ -119,6 +119,27 @@ export function createMockApi(
 				};
 				data.bookings.push(booking);
 				return booking;
+			}),
+		startTrip: (tripId) =>
+			respond((): Trip => {
+				const trip = findTrip(tripId);
+				if (trip.status === "en_route")
+					throw new ApiError(
+						"trip_already_started",
+						"This trip has already started.",
+					);
+				trip.status = "en_route";
+				trip.startedAt = now()
+					.toISOString()
+					.replace(/\.\d{3}Z$/, "Z");
+				return trip;
+			}),
+		listTripUpdates: (tripId) =>
+			respond((): TripUpdate[] => {
+				findTrip(tripId);
+				return data.tripUpdates
+					.filter((u) => u.tripId === tripId)
+					.sort((a, b) => byTime(b.at, a.at) || byId(a, b));
 			}),
 	};
 }

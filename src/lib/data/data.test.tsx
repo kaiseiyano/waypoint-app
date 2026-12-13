@@ -2,12 +2,21 @@ import { render, screen } from "@solidjs/testing-library";
 import { createRoot, createSignal, flush, Loading, For } from "solid-js";
 import { describe, expect, it } from "vitest";
 import { ApiError, ApiProvider, useApi, type WaypointApi } from "@/lib/api";
-import type { Booking, BookingInput, Place } from "@/lib/domain";
+import type {
+	Booking,
+	BookingInput,
+	Place,
+	Trip,
+	TripUpdate,
+} from "@/lib/domain";
 import {
 	useBookings,
 	useCreateBooking,
 	usePlaces,
+	useCurrentTrip,
+	useStartTrip,
 	useStops,
+	useTripUpdates,
 	useTrips,
 } from "./index";
 
@@ -26,6 +35,10 @@ const fakeApi: WaypointApi = {
 	createBooking: async () => {
 		throw new Error("not faked");
 	},
+	startTrip: async () => {
+		throw new Error("not faked");
+	},
+	listTripUpdates: async () => [],
 };
 
 function TripIds() {
@@ -178,5 +191,99 @@ describe("booking hooks", () => {
 			},
 		});
 		await expect(create("S-01", fakeInput)).rejects.toBe(error);
+	});
+});
+
+describe("trip hooks", () => {
+	it("useTripUpdates refetches when the trip id signal changes", async () => {
+		const calls: string[] = [];
+		const api: WaypointApi = {
+			...fakeApi,
+			listTripUpdates: async (id) => {
+				calls.push(id);
+				return [{ id: `update-of-${id}` }] as unknown as TripUpdate[];
+			},
+		};
+		const [tripId, setTripId] = createSignal("T-A");
+		function Ids() {
+			const updates = useTripUpdates(() => tripId());
+			return <For each={updates()}>{(u) => <p>{u.id}</p>}</For>;
+		}
+		render(() => (
+			<ApiProvider api={api}>
+				<Loading fallback={<p>loading</p>}>
+					<Ids />
+				</Loading>
+			</ApiProvider>
+		));
+		flush();
+		expect(await screen.findByText("update-of-T-A")).toBeTruthy();
+		setTripId("T-B");
+		flush();
+		expect(await screen.findByText("update-of-T-B")).toBeTruthy();
+		expect(calls).toEqual(["T-A", "T-B"]);
+	});
+
+	it("useStartTrip starts the trip and refreshes the current trip without the fallback", async () => {
+		let status = "proposed";
+		const started: string[] = [];
+		const api: WaypointApi = {
+			...fakeApi,
+			getCurrentTrip: async () => ({ id: "T-X", status }) as unknown as Trip,
+			startTrip: async (id) => {
+				started.push(id);
+				status = "en_route";
+				return { id, status } as unknown as Trip;
+			},
+		};
+		let start!: ReturnType<typeof useStartTrip>;
+		let fallbackShown = 0;
+		function Fallback() {
+			fallbackShown++;
+			return <p>loading</p>;
+		}
+		function View() {
+			const current = useCurrentTrip(() => "D-01");
+			start = useStartTrip(current);
+			return <p>status:{current()?.status}</p>;
+		}
+		render(() => (
+			<ApiProvider api={api}>
+				<Loading fallback={<Fallback />}>
+					<View />
+				</Loading>
+			</ApiProvider>
+		));
+		flush();
+		expect(await screen.findByText("status:proposed")).toBeTruthy();
+		const shownBefore = fallbackShown;
+		const trip = await start("T-X");
+		expect(trip.status).toBe("en_route");
+		expect(started).toEqual(["T-X"]);
+		expect(await screen.findByText("status:en_route")).toBeTruthy();
+		expect(fallbackShown).toBe(shownBefore);
+		expect(screen.queryByText("loading")).toBeNull();
+	});
+
+	it("useStartTrip rejects with the api's error unchanged", async () => {
+		const error = new ApiError("trip_already_started", "Already started.");
+		const api: WaypointApi = {
+			...fakeApi,
+			startTrip: async () => {
+				throw error;
+			},
+		};
+		let start!: ReturnType<typeof useStartTrip>;
+		function Grab() {
+			start = useStartTrip(useCurrentTrip(() => "D-01"));
+			return null;
+		}
+		render(() => (
+			<ApiProvider api={api}>
+				<Grab />
+			</ApiProvider>
+		));
+		flush();
+		await expect(start("T-X")).rejects.toBe(error);
 	});
 });

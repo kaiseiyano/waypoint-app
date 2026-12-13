@@ -6,6 +6,7 @@ import type {
 	Role,
 	Trip,
 	TripStatus,
+	TripUpdate,
 	TruckType,
 } from "./domain";
 
@@ -114,4 +115,23 @@ export function initials(name: string): string {
 export function roleTitle(role: Role): string {
 	const word = roleLabel[role].singular;
 	return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/** "2 stops added by matching". Switches on `kind` so a new kind must be handled here. */
+export function tripUpdateTitle(update: TripUpdate): string {
+	switch (update.kind) {
+		case "stops_added": {
+			const n = update.stops.length;
+			return `${n} ${n === 1 ? "stop" : "stops"} added by matching`;
+		}
+		default: {
+			const unreachable: never = update.kind;
+			return unreachable;
+		}
+	}
+}
+
+/** "+28 min". */
+export function addedMinutesLabel(minutes: number): string {
+	return `+${minutes} min`;
 }
