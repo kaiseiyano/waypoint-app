@@ -8,13 +8,6 @@ import { TripActions } from "@/components/TripActions";
 import { TripMap } from "@/components/TripMap";
 import { TripUpdateList } from "@/components/TripUpdateList";
 import { Badge } from "@/components/ui/badge";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import { useSession } from "@/lib/auth";
 import { pageTitle } from "@/lib/constants";
 import {
@@ -105,27 +98,30 @@ function TripUpdates(props: { tripId: string }) {
 
 function TripSummary(props: { trip: Trip }) {
 	return (
-		<Card class={SLOT_SUMMARY}>
-			<CardHeader>
-				<CardTitle>{props.trip.id}</CardTitle>
-				<CardDescription>{routeLabel(props.trip)}</CardDescription>
-			</CardHeader>
-			<CardContent class="flex flex-wrap gap-x-6 gap-y-2">
+		<section
+			aria-label={`Trip ${props.trip.id}`}
+			class={cn("flex flex-col gap-2 border p-3", SLOT_SUMMARY)}
+		>
+			<div class="flex min-w-0 flex-col">
+				<span class="font-medium">{props.trip.id}</span>
+				<span class="text-muted-foreground">{routeLabel(props.trip)}</span>
+			</div>
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 				<Badge variant={tripStatusBadgeVariant(props.trip.status)}>
 					{tripStatusLabel(props.trip.status)}
 				</Badge>
-				<span>Departs {formatTimeJst(props.trip.departsAt)}</span>
 				<Badge variant="secondary">
 					{truckTypeLabel(props.trip.truckType)}
 				</Badge>
+				<span>Departs {formatTimeJst(props.trip.departsAt)}</span>
 				<span>
 					Load now{" "}
 					{formatPercent(
 						loadRatio(props.trip.loadPallets, props.trip.capacityPallets),
 					)}
 				</span>
-			</CardContent>
-		</Card>
+			</div>
+		</section>
 	);
 }
 
